@@ -4,13 +4,14 @@ name: Build RAXON APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, master]
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Extract RAXON project
@@ -28,15 +29,35 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
+
+      - name: Generate Android files
+        run: |
+          flutter create --platforms=android --project-name raxon .
+
+      - name: Check project files
+        run: |
+          test -f pubspec.yaml
+          test -f lib/main_connected.dart
+          test -f android/app/build.gradle
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build APK
-        run: flutter build apk --release -t lib/main_connected.dart
+      - name: Build RAXON APK
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          flutter build apk --release \
+            -t lib/main_connected.dart \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
 
       - name: Save APK
         uses: actions/upload-artifact@v4
         with:
           name: RAXON-APK
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
