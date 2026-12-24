@@ -3,6 +3,11 @@ name: Build RAXON APK
 
 on:
   workflow_dispatch:
+    inputs:
+      update_goldens:
+        description: "Regenerate the golden PNGs and upload them as an artifact"
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -75,7 +80,13 @@ jobs:
 
       - name: Run the suite
         working-directory: ${{ env.FLUTTER_PROJECT_DIR }}
-        run: flutter test
+        run: |
+          if [ "${{ inputs.update_goldens }}" = "true" ]; then
+            echo "regenerating the golden PNGs for this runner"
+            flutter test --update-goldens
+          else
+            flutter test
+          fi
 
       - name: Keep the entrance stills for comparison
         if: always()
