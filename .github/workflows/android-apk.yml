@@ -12,6 +12,58 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract RAXON project
+        run: |
+          set -e
+          mkdir -p raxon_src
+          unzip -q raxon_v1_android_build_ready.zip -d raxon_src
+          PROJECT_FILE=$(find raxon_src -type f -name pubspec.yaml -print -quit)
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "FLUTTER_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project found: $PROJECT_DIR"
+          # The suite lives in the repo tree, not in the shippable zip.
+          if [ -d test ]; then
+            cp -r test "$PROJECT_DIR/test"
+            echo "test suite copied into the project"
+          else
+            echo "ERROR: no test/ directory in the repository"
+            exit 1
+          fi
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Fonts the stills need
+        run: sudo apt-get update && sudo apt-get install -y fonts-dejavu fonts-noto-core fonts-noto-extra
+
+      - name: Install dependencies
+        working-directory: ${{ env.FLUTTER_PROJECT_DIR }}
+        run: flutter pub get
+
+      - name: Run the suite
+        working-directory: ${{ env.FLUTTER_PROJECT_DIR }}
+        run: flutter test
+
+      - name: Keep the entrance stills for comparison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: entrance-stills
+          path: |
+            ${{ env.FLUTTER_PROJECT_DIR }}/**/*.png
+            ${{ env.FLUTTER_PROJECT_DIR }}/**/*.txt
+          if-no-files-found: warn
+          retention-days: 14
+
   build:
     runs-on: ubuntu-latest
 
