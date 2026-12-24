@@ -43,9 +43,13 @@ SupabaseClient get db => Supabase.instance.client;
 
 // The sign-in is mounted behind the entrance from the first frame, before the
 // backend is up, so clearing the overlay reveals a screen that already exists.
-// This flips once Supabase.initialize has returned; the sign-in subtree itself
-// is the same const widget on both sides of the flip, so nothing is rebuilt when
-// it happens.
+// This flips once Supabase.initialize has returned.
+//
+// The sign-in it returns must stay a fresh AuthScreen() rather than a const
+// one: an identical const widget is skipped by the element tree, so the screen
+// would never rebuild when the language pill flips `lang`, and the toggle would
+// look dead. One rebuild of an already-built subtree is the price of it
+// working.
 final ValueNotifier<bool> backendReady = ValueNotifier<bool>(false);
 final lang = ValueNotifier<bool>(false); // false = Arabic, true = English
 // Name changes are limited by the database, not by the button: the app shows the
@@ -350,7 +354,7 @@ class RaxonConnectedApp extends StatelessWidget {
  // Direction lives inside MaterialApp: an outer Directionality is overridden by
  // the app's own locale direction, so the toggle would change words but not flow.
  builder:(ctx,child)=>ValueListenableBuilder<Country?>(valueListenable:displayCountry,builder:(ctx,_,__)=>Directionality(textDirection:en?TextDirection.ltr:TextDirection.rtl,child:child??const SizedBox.shrink())),
- home:ValueListenableBuilder<bool>(valueListenable:lang,builder:(c,en,_)=>ValueListenableBuilder<bool>(valueListenable:backendReady,builder:(c,ready,_)=>StreamBuilder<AuthState>(stream:ready?db.auth.onAuthStateChange:null,builder:(c,s)=>ready&&db.auth.currentSession!=null?LockGate(child:MainShell()):const AuthScreen())))));
+ home:ValueListenableBuilder<bool>(valueListenable:lang,builder:(c,en,_)=>ValueListenableBuilder<bool>(valueListenable:backendReady,builder:(c,ready,_)=>StreamBuilder<AuthState>(stream:ready?db.auth.onAuthStateChange:null,builder:(c,s)=>ready&&db.auth.currentSession!=null?LockGate(child:MainShell()):AuthScreen())))));
 }
 // Country is picked once at sign-up, stored on the profile, and reused when the
 // account is shown again.
