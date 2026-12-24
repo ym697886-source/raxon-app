@@ -233,8 +233,8 @@ double _seq(double t, double from, List<List<double>> stages) {
 // Timings, all in ms of the same 1.9 s:
 //   dot   0-120 bloom, 120-340 fade
 //   ring  30-290 out, 290-540 fade
-//   r     90-1240 the aperture opens, one move, no interior stop
-//   rim   130-400 rise, 400-1400 fall
+//   r     90-1600 the aperture opens, one move, no interior stop
+//   rim   130-400 rise, 400-1600 fall
 //   p     140-900 the chart draws
 //   s     300-1080 lockup grows to 0.975, 1080-1260 settles to 0.96
 //   wm    500-1060 wordmark in, 1180-1640 out with the dissolve
@@ -244,8 +244,8 @@ double _seq(double t, double from, List<List<double>> stages) {
 _State _continuousAt(double ms) {
   final dot = _seq(ms, 0, [[0, 120, 1], [120, 340, 0]]);
   final ring = _seq(ms, 0, [[30, 290, 0.62], [290, 540, 0]]);
-  final r = _seq(ms, 0, [[90, 1240, 560]]);
-  final rim = _seq(ms, 0, [[130, 400, 0.50], [400, 1400, 0]]);
+  final r = _seq(ms, 0, [[90, 1600, 560]]);
+  final rim = _seq(ms, 0, [[130, 400, 0.50], [400, 1600, 0]]);
   final p = _seq(ms, 0, [[140, 900, 1]]);
   final s = _seq(ms, 0.46, [[300, 1080, 0.975], [1080, 1260, 0.96]]);
   final wm = _seq(ms, 0, [[500, 1060, 1], [1180, 1640, 0]]);
