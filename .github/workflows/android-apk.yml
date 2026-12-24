@@ -56,6 +56,14 @@ jobs:
           flutter pub add dev:integration_test --sdk=flutter || true
           flutter pub get
 
+      - name: Enable KVM so the emulator is hardware accelerated
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
       - name: Measure the entrance on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -63,6 +71,8 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: false
+          emulator-boot-timeout: 900
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             cd "$FLUTTER_PROJECT_DIR"
             flutter test integration_test/entrance_bench_test.dart -d emulator-5554 2>&1 | tee bench.log
