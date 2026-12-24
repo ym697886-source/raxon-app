@@ -99,7 +99,22 @@
     <div class="ri-dot"></div>
   </div>
 
-  <script src="flutter_bootstrap.js" async></script>
-  <script src="raxon-intro.js?v=2526414bd400"></script>
+  <script>
+    // The entrance animates on the main thread, so the app bundle is not
+    // parsed while it runs: the shell starts the bootstrap once the
+    // composition has landed. Parsing 4 MB in parallel is what made the
+    // entrance stall on a phone.
+    window.__raxonBootApp = function () {
+      if (window.__raxonBooted) { return; }
+      window.__raxonBooted = true;
+      var s = document.createElement('script');
+      s.src = 'flutter_bootstrap.js';
+      s.async = true;
+      document.body.appendChild(s);
+    };
+    // Safety net: if the entrance never runs, the app still starts.
+    setTimeout(function () { window.__raxonBootApp(); }, 2600);
+  </script>
+  <script src="raxon-intro.js?v=a58162a7afa7"></script>
 </body>
 </html>

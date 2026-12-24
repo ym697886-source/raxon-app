@@ -15,9 +15,22 @@
   'use strict';
 
   var mount = document.getElementById('raxon-intro');
-  if (!mount) { return; }
+  if (!mount) {
+    if (typeof window.__raxonBootApp === 'function') { window.__raxonBootApp(); }
+    return;
+  }
+
+  /* The app bundle is 4 MB of JavaScript. Parsing it on the main thread while
+     the entrance is animating is what made the entrance stall on a phone, so
+     the bootstrap is only started once the composition has landed (and
+     immediately on every path that skips the entrance, so the app still
+     starts). */
+  function boot() {
+    if (typeof window.__raxonBootApp === 'function') { window.__raxonBootApp(); }
+  }
 
   function remove() {
+    boot();
     if (mount && mount.parentNode) { mount.parentNode.removeChild(mount); }
     mount = null;
   }
@@ -26,13 +39,13 @@
   var calm = false;
   try { calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
 
-  if (!forced && calm) { remove(); return; }
+  if (!forced && calm) { boot(); remove(); return; }
 
   var area = mount.querySelector('.ri-area');
   var line = mount.querySelector('.ri-line');
   var ball = mount.querySelector('.ri-ball');
   var wm = mount.querySelector('.ri-wm');
-  if (!area || !line || !ball || !wm) { remove(); return; }
+  if (!area || !line || !ball || !wm) { boot(); remove(); return; }
 
   /* Design space: the artwork was drawn on a 390x844 canvas with the aperture
      centred at (195,398) and the lockup's own centre at (195,433). */
@@ -193,6 +206,9 @@
     if (!start) { start = now; }
     var t = now - start;
     draw(state(t));
+    /* The bundle starts loading while the composition fades out, so the parse
+       lands on the last quiet stretch instead of the middle of the build. */
+    if (t >= 1250) { boot(); }
     if (t >= 1900) { remove(); return; }
     window.requestAnimationFrame(tick);
   }
