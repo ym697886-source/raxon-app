@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 
-import 'aurora.dart' show kLime, kMidnight, kMidnightDeep;
+import 'aurora.dart' show kLime, kMidnight, kMidnightDeep, screenCovered;
 
 // The entrance: the aperture. The same artwork, timing and easing as the web
 // shell, rebuilt as a Flutter overlay so the Android app opens the same way.
