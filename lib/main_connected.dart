@@ -40,6 +40,13 @@ class FlagBadge extends StatelessWidget{
 }
 const green = kLime, mint = kMint, muted = kMutedText;
 SupabaseClient get db => Supabase.instance.client;
+
+// The sign-in is mounted behind the entrance from the first frame, before the
+// backend is up, so clearing the overlay reveals a screen that already exists.
+// This flips once Supabase.initialize has returned; the sign-in subtree itself
+// is the same const widget on both sides of the flip, so nothing is rebuilt when
+// it happens.
+final ValueNotifier<bool> backendReady = ValueNotifier<bool>(false);
 final lang = ValueNotifier<bool>(false); // false = Arabic, true = English
 // Name changes are limited by the database, not by the button: the app shows the
 // same rules here so the user sees them before tapping save.
@@ -240,6 +247,7 @@ class _RaxonRootState extends State<RaxonRoot> {
           if (c != null) displayCountry.value = c;
         }
       } catch (_) {}
+      backendReady.value = true;
       if (mounted) setState(() => phase = 'ready');
     } catch (e) {
       logError(e);
@@ -249,19 +257,48 @@ class _RaxonRootState extends State<RaxonRoot> {
 
   @override Widget build(BuildContext c) {
     // The entrance wraps every phase, so it is over the first real frame the app
-    // paints and dissolves onto whatever comes next.
-    // The overlay stays on its transparent last frame until the phase that
-    // replaces the boot screen has been built, so the sign-in is never
-    // constructed at the moment the entrance clears.
-    return EntranceOverlay(child: _phaseApp(), ready: phase != 'boot');
+    // paints and dissolves onto whatever comes next. The boot phase already
+    // builds the sign-in (see _phaseApp), so what the overlay opens onto is
+    // laid out and painted before the timeline has moved.
+    return EntranceOverlay(child: _phaseApp(), warmUp: _warmSignIn);
+  }
+
+  /// The sign-in is built from the first frame, so its layout and paints are
+  /// already paid for by the time the entrance plays. What a first build still
+  /// costs on a weak phone is the text: Arabic shaping, and the font load behind
+  /// it. Shaping the strings the sign-in shows, in the styles it shows them,
+  /// moves that work off the visible frames.
+  Future<void> _warmSignIn() async {
+    // Each string is shaped once, at the size it is drawn at on the sign-in.
+    const samples = <List<Object>>[
+      ['تسجيل الدخول', 27.0], ['Welcome back', 27.0],
+      ['أهلاً بيك تاني، كمّل من حيث ما وقفت.', 13.0], ['Pick up where you left off.', 13.0],
+      ['الدولة', 11.0], ['Country', 11.0],
+      ['البريد الإلكتروني', 13.5], ['Email', 13.5],
+      ['كلمة المرور', 13.5], ['Password', 13.5],
+      ['إنشاء حساب جديد', 14.0], ['Create a new account', 14.0],
+      ['نسيت كلمة المرور؟', 14.0], ['Forgot password?', 14.0],
+      ['مصر · +20', 14.0], ['Egypt · +20', 14.0],
+    ];
+    final rtl = !lang.value;
+    for (final row in samples) {
+      final p = TextPainter(
+        text: TextSpan(text: row[0] as String, style: TextStyle(fontSize: row[1] as double)),
+        textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+      )..layout();
+      p.dispose();
+    }
   }
 
   Widget _phaseApp() {
     switch (phase) {
       case 'config': return const MaterialApp(home: ConfigScreen());
       case 'failed': return MaterialApp(home: BootFailure(message: error ?? 'unknown error', onRetry: () { setState(() { phase = 'boot'; error = null; }); _start(); }));
-      case 'ready': return const RaxonConnectedApp();
-      default: return const MaterialApp(home: BootScreen());
+      // The boot phase builds the same sign-in the ready phase does, so the
+      // screen the entrance clears onto is already mounted, laid out and
+      // painted. RaxonConnectedApp reads the backend only through
+      // backendReady, and AuthScreen needs no backend to build.
+      default: return const RaxonConnectedApp();
     }
   }
 }
@@ -313,7 +350,7 @@ class RaxonConnectedApp extends StatelessWidget {
  // Direction lives inside MaterialApp: an outer Directionality is overridden by
  // the app's own locale direction, so the toggle would change words but not flow.
  builder:(ctx,child)=>ValueListenableBuilder<Country?>(valueListenable:displayCountry,builder:(ctx,_,__)=>Directionality(textDirection:en?TextDirection.ltr:TextDirection.rtl,child:child??const SizedBox.shrink())),
- home:ValueListenableBuilder<bool>(valueListenable:lang,builder:(c,en,_)=>StreamBuilder<AuthState>(stream:db.auth.onAuthStateChange,builder:(c,s)=>db.auth.currentSession==null?AuthScreen():LockGate(child:MainShell())))));
+ home:ValueListenableBuilder<bool>(valueListenable:lang,builder:(c,en,_)=>ValueListenableBuilder<bool>(valueListenable:backendReady,builder:(c,ready,_)=>StreamBuilder<AuthState>(stream:ready?db.auth.onAuthStateChange:null,builder:(c,s)=>ready&&db.auth.currentSession!=null?LockGate(child:MainShell()):const AuthScreen())))));
 }
 // Country is picked once at sign-up, stored on the profile, and reused when the
 // account is shown again.

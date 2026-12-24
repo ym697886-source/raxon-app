@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -324,17 +323,16 @@ class EntranceOverlay extends StatefulWidget {
     super.key,
     required this.child,
     this.style = EntranceStyle.continuous,
-    this.ready = true,
+    this.warmUp,
   });
   final Widget child;
   final EntranceStyle style;
 
-  /// Whether what sits behind the overlay is finished being built. The
-  /// overlay's last frame is fully transparent, so holding it after the
-  /// timeline ends costs nothing on screen; what it buys is that the screen
-  /// underneath is never constructed in front of the user at the moment the
-  /// entrance clears.
-  final bool ready;
+  /// Anything the screen behind the overlay pays for on its first build that
+  /// the entrance's own warm-up does not cover, such as text shaping and the
+  /// font load behind it. It runs before the timeline starts moving, so the
+  /// visible frames never pay for it.
+  final Future<void> Function()? warmUp;
   @override
   State<EntranceOverlay> createState() => _EntranceOverlayState();
 }
@@ -351,8 +349,6 @@ class _EntranceOverlayState extends State<EntranceOverlay>
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1900));
   bool _show = false;
   EntranceStyle? _style;
-  bool _waitingForApp = false;
-  Timer? _safety;
 
   @override
   void initState() {
@@ -378,6 +374,7 @@ class _EntranceOverlayState extends State<EntranceOverlay>
         WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
     if (reduce) return;
     _show = true;
+    screenCovered.value = true;
     // The entrance used to start on the same frame the app did, so its first
     // beats competed with the engine's own start-up: the first presented frame,
     // shader setup, the first text layout. On a weak phone that reads as a
@@ -391,8 +388,18 @@ class _EntranceOverlayState extends State<EntranceOverlay>
     if (!mounted) return;
     await _warmUp();
     if (!mounted) return;
+    // The screen behind the overlay is already built by now; this pays for the
+    // part of its first frame that only shows up in text. A failure here must
+    // never keep the entrance from playing.
+    try {
+      await widget.warmUp?.call();
+    } catch (_) {}
+    if (!mounted) return;
     _c.addStatusListener((s) {
-      if (s == AnimationStatus.completed) _hideWhenAppIsReady();
+      if (s == AnimationStatus.completed && mounted) {
+        screenCovered.value = false;
+        setState(() => _show = false);
+      }
     });
     _c.forward();
   }
@@ -419,33 +426,8 @@ class _EntranceOverlayState extends State<EntranceOverlay>
   }
 
   @override
-  void didUpdateWidget(covariant EntranceOverlay old) {
-    super.didUpdateWidget(old);
-    if (widget.ready && _waitingForApp) _hideWhenAppIsReady();
-  }
-
-  /// The timeline has finished. If the screen behind it is still being built,
-  /// the overlay stays mounted on its transparent last frame until it is not,
-  /// so the sign-in is never assembled in front of the user. The safety timer
-  /// means a stuck boot cannot leave the overlay on top forever.
-  void _hideWhenAppIsReady() {
-    if (!mounted || !_show) return;
-    if (!widget.ready) {
-      _waitingForApp = true;
-      _safety ??= Timer(const Duration(seconds: 6), () {
-        if (mounted && _show) setState(() => _show = false);
-      });
-      return;
-    }
-    _waitingForApp = false;
-    _safety?.cancel();
-    _safety = null;
-    setState(() => _show = false);
-  }
-
-  @override
   void dispose() {
-    _safety?.cancel();
+    if (_show) screenCovered.value = false;
     _c.dispose();
     super.dispose();
   }

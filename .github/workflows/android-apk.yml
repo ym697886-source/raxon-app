@@ -111,6 +111,16 @@ jobs:
             echo "ERROR: no test/ directory in the repository"
             exit 1
           fi
+          # lib/ in the repository is the source of truth. The zip carries the
+          # last copy someone built it with, so without this the suite would
+          # prove the zip is fine instead of proving the commit is.
+          if [ -d lib ]; then
+            cp -r lib "$PROJECT_DIR/lib"
+            echo "lib copied into the project"
+          else
+            echo "ERROR: no lib/ directory in the repository"
+            exit 1
+          fi
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -200,6 +210,16 @@ jobs:
 
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
           echo "FLUTTER_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+          # The APK must be built from the lib/ in this commit, not from the
+          # copy the zip was last packaged with.
+          if [ -d lib ]; then
+            cp -r lib "$PROJECT_DIR/lib"
+            echo "lib copied into the project"
+          else
+            echo "ERROR: no lib/ directory in the repository"
+            exit 1
+          fi
 
           echo "Project found: $PROJECT_DIR"
 

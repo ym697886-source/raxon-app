@@ -11,6 +11,12 @@ const kLime = Color(0xFFE9FF41);
 const kMint = Color(0xFFD5DAE1);
 const kMutedText = Color(0xFFB4BCCA); // lifted twice: #8B9099 -> #9BA4B6 -> here
 
+/// True while the entrance is over the screen. The aurora holds its drift then:
+/// nothing of it is visible behind the entrance, and the frames that have to
+/// stay light are the entrance's. The screen behind is mounted and painted from
+/// the first frame either way, so it is ready the moment the entrance lifts.
+final ValueNotifier<bool> screenCovered = ValueNotifier<bool>(false);
+
 // Direction B, the approved background: one wide lime band drifting across the
 // field on a 20 second loop, a slower second band underneath so the light never
 // repeats in an obvious rhythm, and a still wash behind the mark. Everything is
@@ -43,10 +49,24 @@ class _AuroraBackdropState extends State<AuroraBackdrop>
         _c.value = ((t % 20) + 20) % 20 / 20;
       }
     }
+    // The drift is the only work this screen does every frame, so it is the one
+    // thing held while the entrance covers it.
+    screenCovered.addListener(_applyCovered);
+    _applyCovered();
+  }
+
+  void _applyCovered() {
+    if (_preview) return;
+    if (screenCovered.value) {
+      if (_c.isAnimating) _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
   }
 
   @override
   void dispose() {
+    screenCovered.removeListener(_applyCovered);
     _c.dispose();
     super.dispose();
   }
