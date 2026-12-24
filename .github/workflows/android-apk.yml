@@ -43,7 +43,11 @@ jobs:
           cache: true
 
       - name: Fonts the stills need
-        run: sudo apt-get update && sudo apt-get install -y fonts-dejavu fonts-noto-core fonts-noto-extra
+        run: |
+          sudo apt-get update && sudo apt-get install -y fonts-dejavu fonts-noto-core fonts-noto-extra
+          # The stills also load Flutter's own MaterialIcons face from the SDK
+          # cache, which a fresh runner has not downloaded yet.
+          flutter precache --universal
 
       - name: Install dependencies
         working-directory: ${{ env.FLUTTER_PROJECT_DIR }}
