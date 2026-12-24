@@ -456,11 +456,19 @@ class _EntrancePainter extends CustomPainter {
     // The field, clipped to the aperture, with the artwork inside it.
     final radius = (st.r < 0 ? _rEnd(size, fit) : st.r * fit);
     if (st.fo > 0.001 && radius > 0) {
-      canvas.saveLayer(rect, Paint()..color = Colors.white.withValues(alpha: st.fo));
+      // The field only needs its own offscreen layer once it starts fading:
+      // for the first 1.2 s of the entrance the alpha is 1 and a saveLayer is
+      // a pure passthrough, so the whole screen-sized layer is skipped.
+      final fading = st.fo < 0.999;
+      if (fading) {
+        canvas.saveLayer(rect, Paint()..color = Colors.white.withValues(alpha: st.fo));
+      }
+      canvas.save();
       canvas.clipPath(Path()..addOval(Rect.fromCircle(center: centre, radius: radius)));
       canvas.drawRect(rect, Paint()..color = kMidnight);
       _lockup(canvas, centre, fit * st.s, st);
       canvas.restore();
+      if (fading) canvas.restore();
     }
 
     // The rim of the aperture, lit.
