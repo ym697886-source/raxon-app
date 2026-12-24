@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -319,9 +320,21 @@ _State _stateAt(EntranceStyle style, double ms) =>
 /// The entrance overlay. Wraps the whole app so it paints over the first real
 /// frame, plays once, then takes itself away.
 class EntranceOverlay extends StatefulWidget {
-  const EntranceOverlay({super.key, required this.child, this.style = EntranceStyle.continuous});
+  const EntranceOverlay({
+    super.key,
+    required this.child,
+    this.style = EntranceStyle.continuous,
+    this.ready = true,
+  });
   final Widget child;
   final EntranceStyle style;
+
+  /// Whether what sits behind the overlay is finished being built. The
+  /// overlay's last frame is fully transparent, so holding it after the
+  /// timeline ends costs nothing on screen; what it buys is that the screen
+  /// underneath is never constructed in front of the user at the moment the
+  /// entrance clears.
+  final bool ready;
   @override
   State<EntranceOverlay> createState() => _EntranceOverlayState();
 }
@@ -338,6 +351,8 @@ class _EntranceOverlayState extends State<EntranceOverlay>
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1900));
   bool _show = false;
   EntranceStyle? _style;
+  bool _waitingForApp = false;
+  Timer? _safety;
 
   @override
   void initState() {
@@ -377,7 +392,7 @@ class _EntranceOverlayState extends State<EntranceOverlay>
     await _warmUp();
     if (!mounted) return;
     _c.addStatusListener((s) {
-      if (s == AnimationStatus.completed && mounted) setState(() => _show = false);
+      if (s == AnimationStatus.completed) _hideWhenAppIsReady();
     });
     _c.forward();
   }
@@ -404,7 +419,33 @@ class _EntranceOverlayState extends State<EntranceOverlay>
   }
 
   @override
+  void didUpdateWidget(covariant EntranceOverlay old) {
+    super.didUpdateWidget(old);
+    if (widget.ready && _waitingForApp) _hideWhenAppIsReady();
+  }
+
+  /// The timeline has finished. If the screen behind it is still being built,
+  /// the overlay stays mounted on its transparent last frame until it is not,
+  /// so the sign-in is never assembled in front of the user. The safety timer
+  /// means a stuck boot cannot leave the overlay on top forever.
+  void _hideWhenAppIsReady() {
+    if (!mounted || !_show) return;
+    if (!widget.ready) {
+      _waitingForApp = true;
+      _safety ??= Timer(const Duration(seconds: 6), () {
+        if (mounted && _show) setState(() => _show = false);
+      });
+      return;
+    }
+    _waitingForApp = false;
+    _safety?.cancel();
+    _safety = null;
+    setState(() => _show = false);
+  }
+
+  @override
   void dispose() {
+    _safety?.cancel();
     _c.dispose();
     super.dispose();
   }

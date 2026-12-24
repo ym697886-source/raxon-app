@@ -250,7 +250,10 @@ class _RaxonRootState extends State<RaxonRoot> {
   @override Widget build(BuildContext c) {
     // The entrance wraps every phase, so it is over the first real frame the app
     // paints and dissolves onto whatever comes next.
-    return EntranceOverlay(child: _phaseApp());
+    // The overlay stays on its transparent last frame until the phase that
+    // replaces the boot screen has been built, so the sign-in is never
+    // constructed at the moment the entrance clears.
+    return EntranceOverlay(child: _phaseApp(), ready: phase != 'boot');
   }
 
   Widget _phaseApp() {
