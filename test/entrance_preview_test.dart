@@ -8,6 +8,22 @@ import 'package:raxon/main_connected.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
+/// Flutter's MaterialIcons face ships in the SDK cache. The SDK is not always
+/// at the same path (a CI runner keeps it under the tool cache), so resolve it
+/// from FLUTTER_ROOT when the tool sets it, then from the historical path. No
+/// substitute face: the goldens compare against Flutter's own icons.
+String _iconFontPath() {
+  final root = Platform.environment['FLUTTER_ROOT'];
+  final candidates = <String>[
+    if (root != null) '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  ];
+  for (final c in candidates) {
+    if (File(c).existsSync()) return c;
+  }
+  throw StateError('MaterialIcons-Regular.otf not found; tried ${candidates.join(", ")}');
+}
+
 Future<void> loadFont(String family, List<String> paths) async {
   final loader = FontLoader(family);
   for (final p in paths) {
@@ -37,9 +53,7 @@ void main() {
       await loadFont(f, faces);
     }
     await loadFont('SpaceGrotesk', ['assets/fonts/SpaceGrotesk.ttf']);
-    await loadFont('MaterialIcons', [
-      '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'
-    ]);
+    await loadFont('MaterialIcons', [_iconFontPath()]);
   });
 
   testWidgets('entrance frames over the sign-in screen', (tester) async {
