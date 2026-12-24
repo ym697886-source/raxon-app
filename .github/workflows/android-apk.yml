@@ -74,13 +74,10 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            # The action does not run this from the workspace root, so go
-            # there explicitly and then into the extracted project.
-            echo "workspace: $GITHUB_WORKSPACE project: $FLUTTER_PROJECT_DIR"
-            cd "$GITHUB_WORKSPACE/$FLUTTER_PROJECT_DIR"
-            pwd
-            flutter test integration_test/entrance_bench_test.dart -d emulator-5554 2>&1 | tee bench.log
-            grep ENTRANCE_BENCH bench.log || echo "no ENTRANCE_BENCH line"
+            # The action runs each line in its own shell, so the cd has to be
+            # on the same line as the command it applies to.
+            cd "$GITHUB_WORKSPACE/$FLUTTER_PROJECT_DIR" && pwd && flutter test integration_test/entrance_bench_test.dart -d emulator-5554 2>&1 | tee bench.log
+            grep ENTRANCE_BENCH "$GITHUB_WORKSPACE/$FLUTTER_PROJECT_DIR/bench.log" || echo "no ENTRANCE_BENCH line"
 
       - name: Keep the benchmark log
         if: always()
