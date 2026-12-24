@@ -152,45 +152,63 @@
 
   function px(v) { return (Math.round(v * 100) / 100) + 'px'; }
 
+  /* Writing the same value again is not free on a weak phone: every
+     setProperty and setAttribute invalidates style for the whole overlay. The
+     scene is stepped once per frame, but most of its values only change for
+     part of the timeline, so each write is skipped when the value it would
+     write is the one already there. The output is identical; the work is not. */
+  var wrote = {};
+  function setVar(name, value) {
+    if (wrote[name] === value) { return; }
+    wrote[name] = value;
+    mount.style.setProperty(name, value);
+  }
+  function setAttr(el, name, value) {
+    var key = name + ':' + (el === line ? 'line' : el === area ? 'area' : el === ball ? 'ball' : 'wm');
+    if (wrote[key] === value) { return; }
+    wrote[key] = value;
+    el.setAttribute(name, value);
+  }
+
   function draw(st) {
     var cx = w / 2, cy = h / 2 - 24 * k; /* 398 of 844: the aperture sits high */
     var K = k * st.s;
 
-    mount.style.setProperty('--ri-cx', px(cx));
-    mount.style.setProperty('--ri-cy', px(cy));
-    mount.style.setProperty('--ri-k', K.toFixed(4));
-    mount.style.setProperty('--ri-r', px(st.r * k));
-    mount.style.setProperty('--ri-rim', st.rim.toFixed(3));
-    mount.style.setProperty('--ri-echo', st.echo.toFixed(3));
-    mount.style.setProperty('--ri-ring-o', st.ring.toFixed(3));
-    mount.style.setProperty('--ri-dot', st.dot.toFixed(3));
-    mount.style.setProperty('--ri-dot-o', st.dot > 0 ? '1' : '0');
-    mount.style.setProperty('--ri-lo', st.lo.toFixed(3));
-    mount.style.setProperty('--ri-fo', st.fo.toFixed(3));
-    mount.style.setProperty('--ri-bg', st.bg.toFixed(3));
+    setVar('--ri-cx', px(cx));
+    setVar('--ri-cy', px(cy));
+    setVar('--ri-k', K.toFixed(4));
+    setVar('--ri-r', px(st.r * k));
+    setVar('--ri-rim', st.rim.toFixed(3));
+    setVar('--ri-echo', st.echo.toFixed(3));
+    setVar('--ri-ring-o', st.ring.toFixed(3));
+    setVar('--ri-dot', st.dot.toFixed(3));
+    setVar('--ri-dot-o', st.dot > 0 ? '1' : '0');
+    setVar('--ri-lo', st.lo.toFixed(3));
+    setVar('--ri-fo', st.fo.toFixed(3));
+    setVar('--ri-bg', st.bg.toFixed(3));
 
     var drawn = tip(st.p), d = 'M', j;
     for (j = 0; j < drawn.length; j++) {
       d += (j ? 'L' : '') + drawn[j][0].toFixed(1) + ' ' + drawn[j][1].toFixed(1);
     }
-    line.setAttribute('d', st.p > 0.001 ? d : '');
+    setAttr(line, 'd', st.p > 0.001 ? d : '');
     var last = drawn[drawn.length - 1];
     if (st.p > 0.001) {
-      area.setAttribute('d', d + 'L' + last[0].toFixed(1) + ' ' + FLOOR +
+      setAttr(area, 'd', d + 'L' + last[0].toFixed(1) + ' ' + FLOOR +
         'L' + drawn[0][0].toFixed(1) + ' ' + FLOOR + 'Z');
     } else {
-      area.setAttribute('d', '');
+      setAttr(area, 'd', '');
     }
 
     if (st.p > 0.001) {
       var atCrest = st.p >= 0.999;
-      ball.setAttribute('cx', (atCrest ? BALL[0] : last[0]).toFixed(1));
-      ball.setAttribute('cy', (atCrest ? BALL[1] : last[1]).toFixed(1));
-      ball.setAttribute('r', (BALL_R * (0.42 + 0.58 * st.p)).toFixed(2));
+      setAttr(ball, 'cx', (atCrest ? BALL[0] : last[0]).toFixed(1));
+      setAttr(ball, 'cy', (atCrest ? BALL[1] : last[1]).toFixed(1));
+      setAttr(ball, 'r', (BALL_R * (0.42 + 0.58 * st.p)).toFixed(2));
     } else {
-      ball.setAttribute('r', '0');
+      setAttr(ball, 'r', '0');
     }
-    wm.setAttribute('opacity', st.wm.toFixed(3));
+    setAttr(wm, 'opacity', st.wm.toFixed(3));
   }
 
   if (forced) {
