@@ -45,9 +45,29 @@ jobs:
       - name: Fonts the stills need
         run: |
           sudo apt-get update && sudo apt-get install -y fonts-dejavu fonts-noto-core fonts-noto-extra
-          # The stills also load Flutter's own MaterialIcons face from the SDK
-          # cache, which a fresh runner has not downloaded yet.
-          flutter precache --universal
+
+      - name: Put Flutter's icon face in the SDK cache
+        run: |
+          set -e
+          FLUTTER_ROOT="$(dirname "$(dirname "$(command -v flutter)")")"
+          FACE="$FLUTTER_ROOT/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf"
+          echo "looking for $FACE"
+          # A build materialises the SDK artifacts the stills tests read. The
+          # suite must not run without it: without this file the four stills
+          # tests fail inside setUpAll, which reads as a test problem instead
+          # of a missing artifact.
+          if [ ! -f "$FACE" ]; then
+            flutter precache --universal || true
+          fi
+          if [ ! -f "$FACE" ]; then
+            ( cd "$FLUTTER_PROJECT_DIR" && flutter build bundle ) || true
+          fi
+          if [ ! -f "$FACE" ]; then
+            echo "ERROR: Flutter's MaterialIcons face is not in the SDK cache at $FACE"
+            ls -la "$FLUTTER_ROOT/bin/cache/artifacts" || true
+            exit 1
+          fi
+          echo "icon face present: $FACE"
 
       - name: Install dependencies
         working-directory: ${{ env.FLUTTER_PROJECT_DIR }}
