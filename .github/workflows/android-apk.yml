@@ -74,7 +74,11 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            cd "$FLUTTER_PROJECT_DIR"
+            # The action runs this from the workspace root, so find the project
+            # rather than trusting an env var to have survived.
+            PROJECT_DIR=$(dirname "$(find . -name pubspec.yaml -print -quit)")
+            echo "running the benchmark in $PROJECT_DIR"
+            cd "$PROJECT_DIR"
             flutter test integration_test/entrance_bench_test.dart -d emulator-5554 2>&1 | tee bench.log
             grep ENTRANCE_BENCH bench.log || echo "no ENTRANCE_BENCH line"
 
@@ -83,7 +87,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: entrance-bench
-          path: ${{ env.FLUTTER_PROJECT_DIR }}/bench.log
+          path: raxon_src/**/bench.log
           if-no-files-found: warn
           retention-days: 14
 
