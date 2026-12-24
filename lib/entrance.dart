@@ -96,12 +96,17 @@ const List<_Frame> _framesLight = [
 ];
 
 /// Which reading of the entrance to draw. [base] is the shipped one.
-enum EntranceStyle { base, softLight, lightMotion }
+/// [continuous] is the candidate: the soft-light look with one unbroken
+/// movement, no shared keyframe times to stop at.
+enum EntranceStyle { base, softLight, lightMotion, continuous }
 
 List<_Frame> _framesFor(EntranceStyle style) => switch (style) {
       EntranceStyle.base => _framesBase,
       EntranceStyle.softLight => _framesSoft,
       EntranceStyle.lightMotion => _framesLight,
+      // The continuous candidate does not use a keyframe table at all; this
+      // table is only here so the map below stays exhaustive.
+      EntranceStyle.continuous => _framesSoft,
     };
 
 class _State {
@@ -190,13 +195,73 @@ class _Timeline {
 }
 
 final Map<EntranceStyle, _Timeline> _timelines = {
-  for (final s in EntranceStyle.values) s: _Timeline(_framesFor(s)),
+  for (final s in EntranceStyle.values)
+    if (s != EntranceStyle.continuous) s: _Timeline(_framesFor(s)),
 };
+
+// --- The continuous candidate ---------------------------------------------
+//
+// Every property gets its own window on the 1.9 s timeline and the windows
+// overlap, so the scene never waits for one element to finish before the next
+// begins. There are no shared keyframe times left to stop at: the aperture
+// radius is a single 1.15 s move from closed to past the edges, and each
+// element starts while the one before it is still travelling.
+//
+// The easing is smootherstep, which is C2: velocity and acceleration are both
+// continuous, so a window hands over to the next without a visible jolt. A
+// property only rests at the two ends of its own window; the scene as a whole
+// is moving from the first millisecond to the last.
+
+double _smoother(double u) => u * u * u * (u * (u * 6 - 15) + 10);
+
+double _ramp(double t, double a, double b, double from, double to) {
+  if (t <= a) return from;
+  if (t >= b) return to;
+  return from + (to - from) * _smoother((t - a) / (b - a));
+}
+
+/// Runs [stages] in order, each stage [startMs, endMs, target] carrying on
+/// from where the previous one ended.
+double _seq(double t, double from, List<List<double>> stages) {
+  var v = from;
+  for (final st in stages) {
+    v = _ramp(t, st[0], st[1], v, st[2]);
+  }
+  return v;
+}
+
+// Timings, all in ms of the same 1.9 s:
+//   dot   0-120 bloom, 120-340 fade
+//   ring  30-290 out, 290-540 fade
+//   r     90-1240 the aperture opens, one move, no interior stop
+//   rim   130-400 rise, 400-1240 fall
+//   p     140-900 the chart draws
+//   s     300-1080 lockup grows to 0.975, 1080-1260 settles to 0.96
+//   wm    500-1060 wordmark in, 1180-1640 out with the dissolve
+//   echo  1200-1460 in, 1460-1900 out
+//   fo    1220-1580 the field clears
+//   bg    1280-1680 the midnight clears
+_State _continuousAt(double ms) {
+  final dot = _seq(ms, 0, [[0, 120, 1], [120, 340, 0]]);
+  final ring = _seq(ms, 0, [[30, 290, 0.62], [290, 540, 0]]);
+  final r = _seq(ms, 0, [[90, 1240, 560]]);
+  final rim = _seq(ms, 0, [[130, 400, 0.50], [400, 1240, 0]]);
+  final p = _seq(ms, 0, [[140, 900, 1]]);
+  final s = _seq(ms, 0.46, [[300, 1080, 0.975], [1080, 1260, 0.96]]);
+  final wm = _seq(ms, 0, [[500, 1060, 1], [1180, 1640, 0]]);
+  final echo = _seq(ms, 0, [[1200, 1460, 0.85], [1460, 1900, 0]]);
+  final fo = _seq(ms, 1, [[1220, 1580, 0]]);
+  final bg = _seq(ms, 1, [[1280, 1680, 0]]);
+  return _State(r, s, p, wm, rim, 1, dot, ring, echo, fo, bg);
+}
+
+_State _stateAt(EntranceStyle style, double ms) =>
+    style == EntranceStyle.continuous ? _continuousAt(ms) : _timelines[style]!.at(ms);
 
 /// The entrance overlay. Wraps the whole app so it paints over the first real
 /// frame, plays once, then takes itself away.
 class EntranceOverlay extends StatefulWidget {
-  const EntranceOverlay({super.key, required this.child, this.style = EntranceStyle.softLight});
+  const EntranceOverlay({super.key, required this.child, this.style = EntranceStyle.continuous});
   final Widget child;
   final EntranceStyle style;
   @override
@@ -206,6 +271,10 @@ class EntranceOverlay extends StatefulWidget {
 class _EntranceOverlayState extends State<EntranceOverlay>
     with SingleTickerProviderStateMixin {
   static const _preview = bool.fromEnvironment('ENTRANCE_PREVIEW');
+  // Review builds only: --dart-define=ENTRANCE_FORCE_WEB=true makes this
+  // overlay play in a browser build so the widget itself can be filmed. Never
+  // set in a shipped build; the site keeps its own shell.
+  static const _forceWeb = bool.fromEnvironment('ENTRANCE_FORCE_WEB');
 
   late final AnimationController _c =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1900));
@@ -229,7 +298,7 @@ class _EntranceOverlayState extends State<EntranceOverlay>
     // On the web the page shell plays this entrance itself, before Flutter has
     // even painted. Running this one there too would play it twice, so the app
     // leaves the web alone and only the packaged apps get it.
-    if (kIsWeb) return;
+    if (kIsWeb && !_forceWeb) return;
     // Reduced motion is an accessibility setting, not a repeat visit: it skips
     // the entrance outright, exactly as the web shell does.
     final reduce =
@@ -304,6 +373,7 @@ class EntranceStill extends StatelessWidget {
 EntranceStyle _styleFor(String? v) => switch (v) {
       '1' => EntranceStyle.softLight,
       '2' => EntranceStyle.lightMotion,
+      '3' => EntranceStyle.continuous,
       _ => EntranceStyle.base,
     };
 
@@ -314,9 +384,8 @@ class _EntrancePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final tl = _timelines[style]!;
-    final st = tl.at(ms);
-    final soft = style == EntranceStyle.softLight;
+    final st = _stateAt(style, ms);
+    final soft = style != EntranceStyle.base;
     final k = math.min(size.width / _dw, size.height / _dh);
     final fit = k > 0 ? k : 1.0;
     final centre = Offset(size.width / 2, size.height / 2 - 24 * fit);
@@ -381,7 +450,7 @@ class _EntrancePainter extends CustomPainter {
     // A faint ring trailing the aperture, so the opening never reads as a
     // shape arriving and stopping.
     if (style == EntranceStyle.lightMotion && radius > 0 && st.fo > 0.2) {
-      final prev = tl.at(math.max(0, ms - 80));
+      final prev = _stateAt(style, math.max(0, ms - 80));
       final pr = (prev.r < 0 ? _rEnd(size, fit) : prev.r * fit);
       if (pr > 1) {
         canvas.drawCircle(
@@ -426,6 +495,7 @@ class _EntrancePainter extends CustomPainter {
   // anchored so the artwork's centre (195, 433) sits on the aperture centre.
   void _lockup(Canvas canvas, Offset centre, double scale, _State st) {
     final lo = st.lo;
+    final soft = style != EntranceStyle.base;
     if (lo <= 0.001) return;
     canvas.save();
     canvas.translate(centre.dx - _apCx * scale, centre.dy - _lockCy * scale);
@@ -462,14 +532,14 @@ class _EntrancePainter extends CustomPainter {
       for (var i = 1; i < drawn.length; i++) {
         line.lineTo(drawn[i][0], drawn[i][1]);
       }
-      final width = style == EntranceStyle.softLight ? 5.5 : 8.0;
+      final width = style == EntranceStyle.base ? 8.0 : 5.5;
       final stroke = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = width
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
         ..color = kLime.withValues(alpha: lo);
-      if (style == EntranceStyle.softLight) {
+      if (soft) {
         // A slightly softened edge rather than a hard vector line.
         canvas.drawPath(
           line,
