@@ -77,67 +77,64 @@
   }
   measure();
 
-  /* t = ms, r = aperture radius in design units, s = lockup scale, p = how much
-     of the line is drawn, wm = wordmark, rim = rim alpha, lo = lockup alpha,
-     dot / ring / echo = the point and the two rings left behind. */
-  function frames() {
-    return [
-      { t: 0,    r: 0,    s: 0.46, p: 0,    wm: 0, rim: 0,     lo: 1, dot: 0,    ring: 0,    echo: 0,    fo: 1, bg: 1 },
-      { t: 170,  r: 0,    s: 0.46, p: 0,    wm: 0, rim: 0,     lo: 1, dot: 1,    ring: 0.55, echo: 0,    fo: 1, bg: 1 },
-      { t: 282,  r: 0,    s: 0.46, p: 0.06, wm: 0, rim: 0.30,  lo: 1, dot: 0.82, ring: 0.22, echo: 0,    fo: 1, bg: 1 },
-      { t: 524,  r: 118,  s: 0.46, p: 0.55, wm: 0, rim: 0.745, lo: 1, dot: 0,    ring: 0,    echo: 0,    fo: 1, bg: 1 },
-      { t: 852,  r: 188,  s: 0.70, p: 1,    wm: 1, rim: 0.588, lo: 1, dot: 0,    ring: 0,    echo: 0,    fo: 1, bg: 1 },
-      { t: 1114, r: 330,  s: 0.96, p: 1,    wm: 1, rim: 0.333, lo: 1, dot: 0,    ring: 0,    echo: 0,    fo: 1, bg: 1 },
-      { t: 1310, r: rEnd, s: 0.96, p: 1,    wm: 0, rim: 0,     lo: 0, dot: 0,    ring: 0,    echo: 0.85, fo: 0.35, bg: 0.35 },
-      { t: 1474, r: rEnd, s: 0.96, p: 1,    wm: 0, rim: 0,     lo: 0, dot: 0,    ring: 0,    echo: 0.7,  fo: 0, bg: 0 },
-      { t: 1703, r: rEnd, s: 0.96, p: 1,    wm: 0, rim: 0,     lo: 0, dot: 0,    ring: 0,    echo: 0.35, fo: 0, bg: 0 },
-      { t: 1900, r: rEnd, s: 0.96, p: 1,    wm: 0, rim: 0,     lo: 0, dot: 0,    ring: 0,    echo: 0,    fo: 0, bg: 0 }
-    ];
+  /* Every property gets its own window on the 1.9 s timeline and the windows
+     overlap, so the scene never waits for one element to finish before the next
+     begins. There are no shared keyframe times left to stop at: the aperture
+     radius is a single 1.15 s move from closed to past the edges, and each
+     element starts while the one before it is still travelling.
+
+     The easing is smootherstep, which is C2: velocity and acceleration are both
+     continuous, so a window hands over to the next without a visible jolt. A
+     property only rests at the two ends of its own window; the scene as a whole
+     is moving from the first millisecond to the last. This is the same set of
+     windows as lib/entrance.dart (_continuousAt), so the app and the site play
+     the identical motion.
+
+     Timings, all in ms of the same 1.9 s:
+       dot   0-120 bloom, 120-340 fade
+       ring  30-290 out, 290-540 fade
+       r     90-1240 the aperture opens, one move, no interior stop
+       rim   130-400 rise, 400-1240 fall
+       p     140-900 the chart draws
+       s     300-1080 lockup grows to 0.975, 1080-1260 settles to 0.96
+       wm    500-1060 wordmark in, 1180-1640 out with the dissolve
+       echo  1200-1460 in, 1460-1900 out
+       fo    1220-1580 the field clears
+       bg    1280-1680 the midnight clears */
+  function smoother(u) { return u * u * u * (u * (u * 6 - 15) + 10); }
+
+  function ramp(t, a, b, from, to) {
+    if (t <= a) { return from; }
+    if (t >= b) { return to; }
+    return from + (to - from) * smoother((t - a) / (b - a));
   }
 
-  var KEYS = ['r', 's', 'p', 'wm', 'rim', 'lo', 'dot', 'ring', 'echo', 'fo', 'bg'];
-  var F = frames();
-  var T = F.map(function (f) { return f.t; });
-  var Y = {}, M = {};
-
-  /* Slopes for a monotone cubic through the keyframes (Fritsch-Carlson). The
-     curve carries its velocity through every keyframe instead of easing to a
-     stop at each one, which is what made the old smoothstep version read as a
-     series of small steps rather than one move. */
-  function slopes(xs, ys) {
-    var n = xs.length, d = [], m = [], i;
-    for (i = 0; i < n - 1; i++) { d[i] = (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]); }
-    m[0] = d[0];
-    m[n - 1] = d[n - 2];
-    for (i = 1; i < n - 1; i++) { m[i] = (d[i - 1] + d[i]) / 2; }
-    for (i = 0; i < n - 1; i++) {
-      if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
-      var a = m[i] / d[i], b = m[i + 1] / d[i], q = a * a + b * b;
-      if (q > 9) { var k = 3 / Math.sqrt(q); m[i] = k * a * d[i]; m[i + 1] = k * b * d[i]; }
+  /* Runs stages in order, each one [startMs, endMs, target] carrying on from
+     where the previous one ended. */
+  function seq(t, from, stages) {
+    var v = from;
+    for (var i = 0; i < stages.length; i++) {
+      v = ramp(t, stages[i][0], stages[i][1], v, stages[i][2]);
     }
-    return m;
+    return v;
   }
 
-  KEYS.forEach(function (key) {
-    var ys = F.map(function (f) { return f[key]; });
-    Y[key] = ys;
-    M[key] = slopes(T, ys);
-  });
-
-  function state(t) {
-    var n = T.length, j = 0;
-    while (j < n - 2 && t > T[j + 1]) { j++; }
-    var h = T[j + 1] - T[j];
-    var u = h ? Math.max(0, Math.min(1, (t - T[j]) / h)) : 0;
-    var u2 = u * u, u3 = u2 * u;
-    var h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u;
-    var h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
-    var out = {};
-    for (var i = 0; i < KEYS.length; i++) {
-      var key = KEYS[i];
-      out[key] = h00 * Y[key][j] + h10 * h * M[key][j] + h01 * Y[key][j + 1] + h11 * h * M[key][j + 1];
-    }
-    return out;
+  function state(ms) {
+    return {
+      dot:  seq(ms, 0,    [[0, 120, 1], [120, 340, 0]]),
+      ring: seq(ms, 0,    [[30, 290, 0.62], [290, 540, 0]]),
+      r:    seq(ms, 0,    [[90, 1240, 560]]),
+      rim:  seq(ms, 0,    [[130, 400, 0.50], [400, 1240, 0]]),
+      p:    seq(ms, 0,    [[140, 900, 1]]),
+      s:    seq(ms, 0.46, [[300, 1080, 0.975], [1080, 1260, 0.96]]),
+      wm:   seq(ms, 0,    [[500, 1060, 1], [1180, 1640, 0]]),
+      echo: seq(ms, 0,    [[1200, 1460, 0.85], [1460, 1900, 0]]),
+      fo:   seq(ms, 1,    [[1220, 1580, 0]]),
+      bg:   seq(ms, 1,    [[1280, 1680, 0]]),
+      /* The lockup no longer fades on its own: it rides the field's fade out,
+         which is what clears the screen at the end. */
+      lo:   1
+    };
   }
 
   function px(v) { return (Math.round(v * 100) / 100) + 'px'; }
