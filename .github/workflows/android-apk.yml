@@ -290,3 +290,52 @@ jobs:
           path: ${{ env.FLUTTER_PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+  web:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract RAXON project
+        run: |
+          set -e
+          mkdir -p raxon_src
+          unzip -q raxon_v1_android_build_ready.zip -d raxon_src
+          PROJECT_FILE=$(find raxon_src -type f -name pubspec.yaml -print -quit)
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "FLUTTER_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          # The bundle is built from this commit's lib/, web/ and tool/, not from
+          # whatever the zip was packaged with.
+          cp -r lib "$PROJECT_DIR/lib"
+          rm -rf "$PROJECT_DIR/web"
+          cp -r web "$PROJECT_DIR/web"
+          cp -r tool "$PROJECT_DIR/tool"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        working-directory: ${{ env.FLUTTER_PROJECT_DIR }}
+        run: flutter pub get
+
+      - name: Build the web bundle
+        working-directory: ${{ env.FLUTTER_PROJECT_DIR }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          chmod +x tool/build_web.sh
+          bash tool/build_web.sh /
+
+      - name: Save the web bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: raxon-web
+          path: ${{ env.FLUTTER_PROJECT_DIR }}/build/web
+          if-no-files-found: error
+          retention-days: 14
