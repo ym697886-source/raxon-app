@@ -6,6 +6,24 @@ import 'package:raxon/countries.dart';
 import 'package:raxon/main_connected.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
+/// Flutter's MaterialIcons face lives in the SDK cache, which a fresh machine
+/// or a bare CI runner may not have populated. Resolve it from the running SDK
+/// instead of a hardcoded path, and fall back to any icon face on the system so
+/// the stills still render.
+String? _iconFontPath() {
+  final exe = Platform.resolvedExecutable;
+  final sdkRoot = File(exe).parent.parent.parent.parent.path;
+  final candidates = <String>[
+    '$sdkRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+  ];
+  for (final c in candidates) {
+    if (File(c).existsSync()) return c;
+  }
+  return null;
+}
+
 Future<void> loadFont(String family, List<String> paths) async {
   final loader = FontLoader(family);
   for (final p in paths) {
@@ -84,9 +102,10 @@ void main() {
       '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
       '/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf',
     ]);
-    await loadFont('MaterialIcons', [
-      '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'
-    ]);
+    final iconFace = _iconFontPath();
+    if (iconFace != null) {
+      await loadFont('MaterialIcons', [iconFace]);
+    }
   });
 
   Future<void> shot(WidgetTester tester, String name, Widget w, {double height = 820}) async {
