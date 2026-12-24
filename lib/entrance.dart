@@ -25,6 +25,32 @@ const double _totalMs = 1900;
 // centred at (195, 398) and the lockup's own centre at (195, 433).
 const double _dw = 390, _dh = 844;
 const double _apCx = 195, _lockCy = 433;
+// Built once from the constants above: the chart's polyline, its segment
+// lengths and its total length never change for the life of the process.
+final List<List<double>> _pathPoints = _buildPathPoints();
+final List<double> _segLengths = _buildSegLengths();
+final double _pathLength = _segLengths.fold(0.0, (a, b) => a + b);
+
+List<List<double>> _buildPathPoints() {
+  final dx = _ball[0] - _pts[4][0];
+  final dy = _ball[1] - _pts[4][1];
+  final dl = math.sqrt(dx * dx + dy * dy);
+  return [
+    ..._pts,
+    [_ball[0] - dx / dl * (_ballR + 2), _ball[1] - dy / dl * (_ballR + 2)],
+  ];
+}
+
+List<double> _buildSegLengths() {
+  final path = _pathPoints;
+  final segs = <double>[];
+  for (var i = 1; i < path.length; i++) {
+    segs.add(math.sqrt(math.pow(path[i][0] - path[i - 1][0], 2) +
+        math.pow(path[i][1] - path[i - 1][1], 2)));
+  }
+  return segs;
+}
+
 const double _floor = 526, _ballR = 17;
 
 const List<List<double>> _pts = [
@@ -587,16 +613,15 @@ class _EntrancePainter extends CustomPainter {
 
   // The line is drawn up to p of its own length; the ball rides the tip and
   // only settles at the crest once the line has arrived there.
+  //
+  // The polyline and its segment lengths depend only on the artwork's own
+  // constants, so they are built once instead of on every frame: this used to
+  // allocate a fresh list of points and a square root per segment sixty times
+  // a second, on the main thread, for a path that never changes.
   List<List<double>> _tip(double p) {
-    final path = _path();
-    final segs = <double>[];
-    var total = 0.0;
-    for (var i = 1; i < path.length; i++) {
-      final l = math.sqrt(math.pow(path[i][0] - path[i - 1][0], 2) +
-          math.pow(path[i][1] - path[i - 1][1], 2));
-      segs.add(l);
-      total += l;
-    }
+    final path = _pathPoints;
+    final segs = _segLengths;
+    final total = _pathLength;
     final target = total * p.clamp(0.0, 1.0);
     final out = <List<double>>[path.first];
     var acc = 0.0;
@@ -614,15 +639,7 @@ class _EntrancePainter extends CustomPainter {
     return out;
   }
 
-  List<List<double>> _path() {
-    final dx = _ball[0] - _pts[4][0];
-    final dy = _ball[1] - _pts[4][1];
-    final dl = math.sqrt(dx * dx + dy * dy);
-    return [
-      ..._pts,
-      [_ball[0] - dx / dl * (_ballR + 2), _ball[1] - dy / dl * (_ballR + 2)],
-    ];
-  }
+  List<List<double>> _path() => _pathPoints;
 
   @override
   bool shouldRepaint(covariant _EntrancePainter old) =>
