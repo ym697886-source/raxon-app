@@ -1,13 +1,15 @@
 {
-    "name": "raxon",
-    "short_name": "raxon",
-    "start_url": ".",
+    "name": "RAXON",
+    "short_name": "RAXON",
+    "start_url": "/",
+    "scope": "/",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#07080B",
+    "theme_color": "#07080B",
+    "description": "RAXON — padel matches, players and match dates.",
+    "orientation": "any",
     "prefer_related_applications": false,
+    "lang": "ar",
     "icons": [
         {
             "src": "icons/Icon-192.png",
