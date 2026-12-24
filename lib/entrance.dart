@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
@@ -30,6 +31,36 @@ const double _apCx = 195, _lockCy = 433;
 final List<List<double>> _pathPoints = _buildPathPoints();
 final List<double> _segLengths = _buildSegLengths();
 final double _pathLength = _segLengths.fold(0.0, (a, b) => a + b);
+// The chart's grid is the same thirteen lines every frame, and for the
+// continuous reading the lockup alpha it is drawn at never changes. It is
+// recorded into a picture once and replayed, instead of building thirteen
+// Paint objects and issuing thirteen draw calls per frame.
+ui.Picture? _gridPicture;
+double _gridPictureLo = -1;
+
+ui.Picture _gridAt(double lo) {
+  final cached = _gridPicture;
+  if (cached != null && _gridPictureLo == lo) return cached;
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  Paint stroke(double alpha, double width) => Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = width
+    ..color = kLime.withValues(alpha: alpha * lo);
+  for (final y in [228.0, 302.5, 377.0, 451.5, 526.0]) {
+    canvas.drawLine(Offset(34, y), Offset(356, y), stroke(0.063, 2));
+  }
+  for (final x in [34.0, 98.4, 162.8, 227.2, 291.6, 356.0]) {
+    canvas.drawLine(Offset(x, 228), Offset(x, 526), stroke(0.047, 2));
+  }
+  canvas.drawLine(const Offset(34, 526), const Offset(356, 526), stroke(0.133, 3));
+  canvas.drawLine(const Offset(34, 228), const Offset(34, 526), stroke(0.086, 3));
+  final picture = recorder.endRecording();
+  _gridPicture = picture;
+  _gridPictureLo = lo;
+  return picture;
+}
+
 
 List<List<double>> _buildPathPoints() {
   final dx = _ball[0] - _pts[4][0];
@@ -527,19 +558,7 @@ class _EntrancePainter extends CustomPainter {
     canvas.translate(centre.dx - _apCx * scale, centre.dy - _lockCy * scale);
     canvas.scale(scale);
 
-    Paint stroke(double alpha, double width) => Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width
-      ..color = kLime.withValues(alpha: alpha * lo);
-
-    for (final y in [228.0, 302.5, 377.0, 451.5, 526.0]) {
-      canvas.drawLine(Offset(34, y), Offset(356, y), stroke(0.063, 2));
-    }
-    for (final x in [34.0, 98.4, 162.8, 227.2, 291.6, 356.0]) {
-      canvas.drawLine(Offset(x, 228), Offset(x, 526), stroke(0.047, 2));
-    }
-    canvas.drawLine(const Offset(34, 526), const Offset(356, 526), stroke(0.133, 3));
-    canvas.drawLine(const Offset(34, 228), const Offset(34, 526), stroke(0.086, 3));
+    canvas.drawPicture(_gridAt(lo));
 
     final drawn = _tip(st.p);
     if (drawn.length > 1) {
