@@ -1,0 +1,31 @@
+name: raxon
+description: RAXON racket sports platform.
+publish_to: "none"
+version: 1.0.0+2
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: 2.9.1
+  image_picker: 1.1.2
+  http: ^1.2.0
+  local_auth: ^2.3.0
+  shared_preferences: ^2.3.0
+  timezone: ^0.9.4
+  intl: 0.20.2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/raxon_mark.png
+    - assets/raxon_mark_dark.png
+    - assets/flags/
+  fonts:
+    # The wordmark in the entrance, the same face the web shell uses.
+    - family: SpaceGrotesk
+      fonts:
+        - asset: assets/fonts/SpaceGrotesk.ttf
