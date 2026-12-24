@@ -77,7 +77,7 @@ jobs:
             # The action runs each line in its own shell, so the cd has to be
             # on the same line as the command it applies to.
             cd "$GITHUB_WORKSPACE/$FLUTTER_PROJECT_DIR" && pwd && flutter test integration_test/entrance_bench_test.dart -d emulator-5554 2>&1 | tee bench.log
-            grep ENTRANCE_BENCH "$GITHUB_WORKSPACE/$FLUTTER_PROJECT_DIR/bench.log" || echo "no ENTRANCE_BENCH line"
+            grep ENTRANCE_BENCH "$GITHUB_WORKSPACE/$FLUTTER_PROJECT_DIR/bench.log" || { echo "no ENTRANCE_BENCH line - the benchmark did not run"; exit 1; }
 
       - name: Keep the benchmark log
         if: always()
