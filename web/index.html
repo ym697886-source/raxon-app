@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="RAXON — padel matches, players and match dates.">
+  <meta name="theme-color" content="#0A1020">
+  <script>
+    // A cached older bundle can leave a blank page after a deploy: the page and
+    // the bundle no longer match. Drop any service worker and its caches so the
+    // next load always fetches the build that is live now.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (rs) {
+        rs.forEach(function (r) { r.unregister(); });
+      });
+    }
+    if (window.caches) {
+      caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
+    }
+  </script>
+
+  <!--
+    Uncomment the tag below to lay the app out underneath the parts of the
+    screen that the device obstructs, such as a display cutout, the rounded
+    corners of the screen, or a home indicator.
+
+    Without it, the browser keeps the app clear of them, and `SafeArea` and
+    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
+    screen, and it is up to the app to keep its own content out of the way,
+    which is what `SafeArea` is for.
+  -->
+  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="RAXON">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>RAXON</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="raxon-intro.css">
+  <link rel="preload" as="image" href="assets/assets/raxon_mark_dark.png">
+</head>
+<body>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <!-- The entrance: a lime point opens into a circle that grows past the screen
+       edges with the chart drawn inside it, the wordmark lands, then it opens
+       onto the sign-in screen. Decorative only: pointer-events stay off, so the
+       app underneath is usable from the first frame. -->
+  <div id="raxon-intro" aria-hidden="true">
+    <div class="ri-field">
+      <div class="ri-lockup">
+        <svg viewBox="0 0 390 844" width="390" height="844">
+          <g stroke="#E9FF41" stroke-width="2" fill="none">
+            <path d="M34 228H356M34 302.5H356M34 377H356M34 451.5H356M34 526H356" stroke-opacity="0.063"/>
+            <path d="M34 228V526M98.4 228V526M162.8 228V526M227.2 228V526M291.6 228V526M356 228V526" stroke-opacity="0.047"/>
+            <path d="M34 526H356" stroke-width="3" stroke-opacity="0.133"/>
+            <path d="M34 228V526" stroke-width="3" stroke-opacity="0.086"/>
+          </g>
+          <path class="ri-area" d="" fill="#E9FF41" fill-opacity="0.157"/>
+          <path class="ri-line" d="" fill="none" stroke="#E9FF41" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle class="ri-ball" cx="322" cy="302" r="0" fill="#E9FF41"/>
+          <g class="ri-wm" opacity="0">
+            <text x="199.6" y="629" text-anchor="middle" font-family="RaxonGrotesk, 'Space Grotesk', sans-serif" font-size="46" font-weight="700" letter-spacing="9.2" fill="#E9FF41" style="filter:drop-shadow(0 0 8px rgba(233,255,65,0.35))">RAXON</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+    <div class="ri-rim"></div>
+    <div class="ri-echo ri-echo-a"></div>
+    <div class="ri-echo ri-echo-b"></div>
+    <div class="ri-ring"></div>
+    <div class="ri-dot"></div>
+  </div>
+
+  <script src="flutter_bootstrap.js" async></script>
+  <script src="raxon-intro.js"></script>
+</body>
+</html>
