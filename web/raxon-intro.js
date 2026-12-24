@@ -94,7 +94,7 @@
        dot   0-120 bloom, 120-340 fade
        ring  30-290 out, 290-540 fade
        r     90-1240 the aperture opens, one move, no interior stop
-       rim   130-400 rise, 400-1240 fall
+       rim   130-400 rise, 400-1400 fall
        p     140-900 the chart draws
        s     300-1080 lockup grows to 0.975, 1080-1260 settles to 0.96
        wm    500-1060 wordmark in, 1180-1640 out with the dissolve
@@ -124,7 +124,7 @@
       dot:  seq(ms, 0,    [[0, 120, 1], [120, 340, 0]]),
       ring: seq(ms, 0,    [[30, 290, 0.62], [290, 540, 0]]),
       r:    seq(ms, 0,    [[90, 1240, 560]]),
-      rim:  seq(ms, 0,    [[130, 400, 0.50], [400, 1240, 0]]),
+      rim:  seq(ms, 0,    [[130, 400, 0.50], [400, 1400, 0]]),
       p:    seq(ms, 0,    [[140, 900, 1]]),
       s:    seq(ms, 0.46, [[300, 1080, 0.975], [1080, 1260, 0.96]]),
       wm:   seq(ms, 0,    [[500, 1060, 1], [1180, 1640, 0]]),
@@ -187,20 +187,13 @@
     return;
   }
 
-  /* Opening onto a blank page is worse than a slightly longer entrance, so the
-     last second waits for Flutter's own first-frame event. Capped, so a slow
-     bundle still gets through. */
-  var appReady = false;
-  window.addEventListener('flutter-first-frame', function () { appReady = true; });
-
   var start = 0;
   function tick(now) {
     if (!mount) { return; }
     if (!start) { start = now; }
     var t = now - start;
-    var clock = (t >= 1310 && !appReady && t < 2300) ? 1310 : t;
-    draw(state(clock));
-    if (clock >= 1900) { remove(); return; }
+    draw(state(t));
+    if (t >= 1900) { remove(); return; }
     window.requestAnimationFrame(tick);
   }
   window.requestAnimationFrame(tick);
