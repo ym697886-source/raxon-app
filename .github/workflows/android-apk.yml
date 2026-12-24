@@ -17,6 +17,66 @@ permissions:
   contents: read
 
 jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract RAXON project
+        run: |
+          set -e
+          mkdir -p raxon_src
+          unzip -q raxon_v1_android_build_ready.zip -d raxon_src
+          PROJECT_FILE=$(find raxon_src -type f -name pubspec.yaml -print -quit)
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "FLUTTER_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          if [ -d integration_test ]; then
+            cp -r integration_test "$PROJECT_DIR/integration_test"
+          else
+            echo "ERROR: no integration_test/ directory"; exit 1
+          fi
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        working-directory: ${{ env.FLUTTER_PROJECT_DIR }}
+        run: |
+          flutter pub get
+          flutter pub add dev:integration_test --sdk=flutter || true
+          flutter pub get
+
+      - name: Measure the entrance on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: false
+          script: |
+            cd "$FLUTTER_PROJECT_DIR"
+            flutter test integration_test/entrance_bench_test.dart -d emulator-5554 2>&1 | tee bench.log
+            grep ENTRANCE_BENCH bench.log || echo "no ENTRANCE_BENCH line"
+
+      - name: Keep the benchmark log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: entrance-bench
+          path: ${{ env.FLUTTER_PROJECT_DIR }}/bench.log
+          if-no-files-found: warn
+          retention-days: 14
+
   test:
     runs-on: ubuntu-latest
     steps:
