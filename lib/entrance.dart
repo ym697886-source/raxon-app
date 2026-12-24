@@ -418,13 +418,11 @@ class _EntranceOverlayState extends State<EntranceOverlay>
             widget.child,
             if (_show)
               IgnorePointer(
-                child: RepaintBoundary(
-                  child: AnimatedBuilder(
-                    animation: _c,
-                    builder: (_, __) => CustomPaint(
-                      painter: _EntrancePainter(
-                          _c.value * _totalMs, _style ?? widget.style),
-                    ),
+                child: AnimatedBuilder(
+                  animation: _c,
+                  builder: (_, __) => _EntranceLayers(
+                    ms: _c.value * _totalMs,
+                    style: _style ?? widget.style,
                   ),
                 ),
               ),
@@ -452,11 +450,7 @@ class EntranceStill extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             child,
-            IgnorePointer(
-              child: RepaintBoundary(
-                child: CustomPaint(painter: _EntrancePainter(ms, style)),
-              ),
-            ),
+            IgnorePointer(child: _EntranceLayers(ms: ms, style: style)),
           ],
         ),
       );
@@ -469,10 +463,41 @@ EntranceStyle _styleFor(String? v) => switch (v) {
       _ => EntranceStyle.base,
     };
 
-class _EntrancePainter extends CustomPainter {
-  _EntrancePainter(this.ms, this.style);
+/// The entrance drawn as separate layers, each with its own repaint boundary
+/// and a painter that only reports a repaint when the values it draws actually
+/// changed. Both the overlay and the review stills go through this, so the
+/// golden frames compare exactly what ships.
+class _EntranceLayers extends StatelessWidget {
+  const _EntranceLayers({required this.ms, required this.style});
   final double ms;
   final EntranceStyle style;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          for (final part in _Part.values)
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: CustomPaint(painter: _EntrancePainter(ms, style, part)),
+              ),
+            ),
+        ],
+      );
+}
+
+/// The overlay is painted in parts, each in its own repaint boundary, so a
+/// part that is not changing is not rebuilt: the midnight is still while the
+/// aperture opens, the echoes are absent while the chart draws. The parts are
+/// stacked in the same order they were painted in as one pass, and each one
+/// paints exactly the pixels it painted before.
+enum _Part { bg, field, rim, echo, dot }
+
+class _EntrancePainter extends CustomPainter {
+  _EntrancePainter(this.ms, this.style, [this.part]);
+  final double ms;
+  final EntranceStyle style;
+  final _Part? part;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -482,15 +507,15 @@ class _EntrancePainter extends CustomPainter {
     final fit = k > 0 ? k : 1.0;
     final centre = Offset(size.width / 2, size.height / 2 - 24 * fit);
     final rect = Offset.zero & size;
+    final radius = (st.r < 0 ? _rEnd(size, fit) : st.r * fit);
 
     // The midnight behind everything, fading away at the end.
-    if (st.bg > 0.001) {
+    if ((part == null || part == _Part.bg) && st.bg > 0.001) {
       canvas.drawRect(rect, Paint()..color = kMidnightDeep.withValues(alpha: st.bg));
     }
 
     // The field, clipped to the aperture, with the artwork inside it.
-    final radius = (st.r < 0 ? _rEnd(size, fit) : st.r * fit);
-    if (st.fo > 0.001 && radius > 0) {
+    if ((part == null || part == _Part.field) && st.fo > 0.001 && radius > 0) {
       // The field only needs its own offscreen layer once it starts fading:
       // for the first 1.2 s of the entrance the alpha is 1 and a saveLayer is
       // a pure passthrough, so the whole screen-sized layer is skipped.
@@ -507,7 +532,7 @@ class _EntrancePainter extends CustomPainter {
     }
 
     // The rim of the aperture, lit.
-    if (st.rim > 0.001 && radius > 0) {
+    if ((part == null || part == _Part.rim) && st.rim > 0.001 && radius > 0) {
       canvas.drawCircle(
         centre,
         radius,
@@ -528,7 +553,7 @@ class _EntrancePainter extends CustomPainter {
     }
 
     // The two faint rings that stay for a beat over the screen underneath.
-    if (st.echo > 0.001) {
+    if ((part == null || part == _Part.echo) && st.echo > 0.001) {
       canvas.drawCircle(
         centre,
         352 * fit,
@@ -548,8 +573,12 @@ class _EntrancePainter extends CustomPainter {
     }
 
     // A faint ring trailing the aperture, so the opening never reads as a
-    // shape arriving and stopping.
-    if (style == EntranceStyle.lightMotion && radius > 0 && st.fo > 0.2) {
+    // shape arriving and stopping. It is painted in the echo part so the order
+    // over the echoes is the order the single pass used.
+    if ((part == null || part == _Part.echo) &&
+        style == EntranceStyle.lightMotion &&
+        radius > 0 &&
+        st.fo > 0.2) {
       final prev = _stateAt(style, math.max(0, ms - 80));
       final pr = (prev.r < 0 ? _rEnd(size, fit) : prev.r * fit);
       if (pr > 1) {
@@ -565,7 +594,7 @@ class _EntrancePainter extends CustomPainter {
     }
 
     // The point it all starts from, and the first ring off it.
-    if (st.dot > 0.001) {
+    if ((part == null || part == _Part.dot) && st.dot > 0.001) {
       final r = 11 * fit * st.dot;
       canvas.drawCircle(
         centre,
@@ -576,7 +605,7 @@ class _EntrancePainter extends CustomPainter {
       );
       canvas.drawCircle(centre, r, Paint()..color = kLime.withValues(alpha: st.dot));
     }
-    if (st.ring > 0.001) {
+    if ((part == null || part == _Part.dot) && st.ring > 0.001) {
       canvas.drawCircle(
         centre,
         27 * fit,
@@ -704,6 +733,21 @@ class _EntrancePainter extends CustomPainter {
   List<List<double>> _path() => _pathPoints;
 
   @override
-  bool shouldRepaint(covariant _EntrancePainter old) =>
-      old.ms != ms || old.style != style;
+  bool shouldRepaint(covariant _EntrancePainter old) {
+    if (old.style != style) return true;
+    if (old.ms == ms) return false;
+    final which = part;
+    if (which == null) return true;
+    final a = _stateAt(style, old.ms);
+    final b = _stateAt(style, ms);
+    return switch (which) {
+      _Part.bg => a.bg != b.bg,
+      _Part.field =>
+        a.fo != b.fo || a.r != b.r || a.s != b.s || a.p != b.p ||
+            a.wm != b.wm || a.lo != b.lo,
+      _Part.rim => a.rim != b.rim || a.r != b.r,
+      _Part.echo => a.echo != b.echo || a.rim != b.rim,
+      _Part.dot => a.dot != b.dot || a.ring != b.ring,
+    };
+  }
 }
