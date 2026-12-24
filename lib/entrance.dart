@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 
 import 'aurora.dart' show kLime, kMidnight, kMidnightDeep;
 
@@ -362,10 +363,44 @@ class _EntranceOverlayState extends State<EntranceOverlay>
         WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
     if (reduce) return;
     _show = true;
+    // The entrance used to start on the same frame the app did, so its first
+    // beats competed with the engine's own start-up: the first presented frame,
+    // shader setup, the first text layout. On a weak phone that reads as a
+    // stall in the opening move. The timeline now waits for a frame to be
+    // presented and draws the scene once offscreen before it starts moving.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startWhenWarm());
+  }
+
+  Future<void> _startWhenWarm() async {
+    await SchedulerBinding.instance.endOfFrame;
+    if (!mounted) return;
+    await _warmUp();
+    if (!mounted) return;
     _c.addStatusListener((s) {
       if (s == AnimationStatus.completed && mounted) setState(() => _show = false);
     });
     _c.forward();
+  }
+
+  /// Draws the entrance's opening frame once, offscreen, so the text layout,
+  /// the paths and the paints it uses are built before the first visible
+  /// frame of the animation rather than during it.
+  Future<void> _warmUp() async {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || box.size.isEmpty) return;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    _EntrancePainter(0, _style ?? widget.style).paint(canvas, box.size);
+    final picture = recorder.endRecording();
+    try {
+      final image = await picture.toImage(
+        box.size.width.ceil().clamp(1, 4096),
+        box.size.height.ceil().clamp(1, 4096),
+      );
+      image.dispose();
+    } finally {
+      picture.dispose();
+    }
   }
 
   @override
