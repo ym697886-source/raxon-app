@@ -574,21 +574,23 @@ class _AuthScreenState extends State<AuthScreen>{
 }
 class MainShell extends StatefulWidget{const MainShell({super.key});@override State<MainShell> createState()=>_MainShellState();}
 class _MainShellState extends State<MainShell>{
- int view=0;                       // 0..4 = the five bar items, home first
- final Set<int> visited={0};
+ // -1 is home: it lives in the top bar, not the bottom bar, so the bar keeps its
+ // five items. 0..4 are the bar items in order.
+ int view=-1;
+ final Set<int> visited={-1};
  Widget _page(int i)=>switch(i){
-  0=>const Dashboard(),1=>const MatchDatesScreen(),2=>const AnalyzeScreen(),
-  3=>const TournamentsScreen(),_=>const StoreScreen()};
+  -1=>const Dashboard(),0=>const SportsScreen(),1=>const MatchDatesScreen(),
+  2=>const AnalyzeScreen(),3=>const TournamentsScreen(),_=>const StoreScreen()};
  void _go(int i){setState((){view=i;visited.add(i);});}
  void _push(Widget page){Navigator.push(context,MaterialPageRoute(builder:(_)=>page));}
  @override Widget build(BuildContext c)=>Scaffold(
   body:SafeArea(bottom:false,child:Column(children:[
    RaxonTopBar(
-    onHome:()=>_go(0),
+    onHome:()=>_go(-1),
     onRanking:()=>_push(const RankingScreen()),
     onSettings:()=>_push(const ProfileScreen()),
    ),
-   Expanded(child:IndexedStack(index:view,children:List.generate(5,(i)=>visited.contains(i)?_page(i):const SizedBox.shrink()))),
+   Expanded(child:IndexedStack(index:view+1,children:List.generate(6,(i)=>visited.contains(i-1)?_page(i-1):const SizedBox.shrink()))),
   ])),
   bottomNavigationBar:RaxonNavBar(index:view,onChanged:(i)=>_go(i)),
  );
@@ -617,10 +619,10 @@ class RaxonNavBar extends StatelessWidget{
  final int index;final ValueChanged<int> onChanged;
  const RaxonNavBar({super.key,required this.index,required this.onChanged});
  static const List<List<String>> labels=<List<String>>[
-  ['الرئيسية','Home'],['المباريات','Matches'],['التحليل','Analyze'],['البطولات','Tournaments'],['المتجر','Store'],
+  ['الرياضات','Sports'],['المباريات','Matches'],['التحليل','Analyze'],['البطولات','Tournaments'],['المتجر','Store'],
  ];
  static const List<IconData> icons=<IconData>[
-  Icons.home_rounded,Icons.sports_tennis,Icons.analytics_rounded,Icons.emoji_events_outlined,Icons.storefront,
+  Icons.grid_view_rounded,Icons.sports_tennis,Icons.analytics_rounded,Icons.emoji_events_outlined,Icons.storefront,
  ];
  static const Color _ink=Color(0xFF07080B);
  @override Widget build(BuildContext c)=>Container(
