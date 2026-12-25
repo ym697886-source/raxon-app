@@ -160,6 +160,10 @@ String humanError(Object? e) {
 // A stand-in failure for the demo build only, so each error state can be looked
 // at on screen without waiting for the real backend to produce it.
 class DemoFailure implements Exception { final String m; const DemoFailure(this.m); @override String toString() => m; }
+// A failure the app raises itself (a field that is empty, say). It is kept as a
+// cause like any thrown error and resolved by humanError() when the screen
+// builds, so the sentence is in the language the pill is showing right now.
+class LocalFailure implements Exception { final String m; const LocalFailure(this.m); @override String toString() => m; }
 
 // chevron_right is mirrored by the text direction, so it points forward in both
 IconData get fwdIcon=>Icons.chevron_right;
@@ -386,10 +390,10 @@ Country defaultCountry(){
 class AuthScreen extends StatefulWidget {const AuthScreen({super.key});@override State<AuthScreen> createState()=>_AuthScreenState();}
 class _AuthScreenState extends State<AuthScreen>{
  final email=TextEditingController(),password=TextEditingController(),name=TextEditingController();
- bool signup=false,busy=false;String? error;bool needMfa=false;final mfaCode=TextEditingController();
+ bool signup=false,busy=false;Object? error;bool needMfa=false;final mfaCode=TextEditingController();
  late Country country=defaultCountry();
  @override void initState(){super.initState();if(displayCountry.value==null)displayCountry.value=country;
-  if(kErrorDemo){const m={'rate':'email rate limit exceeded','creds':'Invalid login credentials','unconfirmed':'Email not confirmed','registered':'User already registered','weak':'Password should be at least 6 characters','email':'Unable to validate email address: invalid format','network':'SocketException: Failed host lookup: ftxwzrnfbkvqoxndicmj.supabase.co','generic':'Unexpected backend failure 500'};final k=Uri.base.queryParameters['demoError']??'rate';error=humanError(DemoFailure(m[k]??m['generic']!));
+  if(kErrorDemo){const m={'rate':'email rate limit exceeded','creds':'Invalid login credentials','unconfirmed':'Email not confirmed','registered':'User already registered','weak':'Password should be at least 6 characters','email':'Unable to validate email address: invalid format','network':'SocketException: Failed host lookup: ftxwzrnfbkvqoxndicmj.supabase.co','generic':'Unexpected backend failure 500'};final k=Uri.base.queryParameters['demoError']??'rate';error=DemoFailure(m[k]??m['generic']!);
    final sc=Uri.base.queryParameters['demoScreen'];final em=Uri.base.queryParameters['email']??'qa@example.com';
    if(sc=='code'||sc=='newpass'){WidgetsBinding.instance.addPostFrameCallback((_){if(!mounted)return;Navigator.push(context,MaterialPageRoute(builder:(_)=>sc=='code'?ResetCodeScreen(email:em):const NewPasswordScreen()));});}}
  }
@@ -397,7 +401,7 @@ class _AuthScreenState extends State<AuthScreen>{
   final chosen=await showModalBottomSheet<Country>(context:context,isScrollControlled:true,backgroundColor:panel,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(20))),builder:(c)=>CountryPickerSheet(selected:country));
   if(chosen!=null&&mounted){setState(()=>country=chosen);displayCountry.value=chosen;}
  }
- Future<void> submit() async {setState(() { busy = true; error = null; });if(!looksLikeEmail(email.text)){setState(() { busy = false; error = tr('صيغة البريد الإلكتروني غير صحيحة.','That email address is not valid.'); });return;}try{
+ Future<void> submit() async {setState(() { busy = true; error = null; });if(!looksLikeEmail(email.text)){setState(() { busy = false; error = const LocalFailure('validation_failed'); });return;}try{
  if(signup){await db.auth.signUp(email:email.text.trim(),password:password.text,data:{'display_name':name.text.trim(),'country_code':country.iso,'preferred_language':lang.value?'en':'ar'});}
  else{await db.auth.signInWithPassword(email:email.text.trim(),password:password.text);
   final aal=await db.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -410,7 +414,7 @@ class _AuthScreenState extends State<AuthScreen>{
     if(cur==null||'$cur'.isEmpty){await db.from('profiles').update({'country_code':country.iso}).eq('id',uidNow);}
    }catch(_){}
   }
- }on AuthException catch(e){logError(e);error=humanError(e);}catch(e){logError(e);error=humanError(e);}if(mounted)setState(() { busy = false; });}
+ }on AuthException catch(e){logError(e);error=e;}catch(e){logError(e);error=e;}if(mounted)setState(() { busy = false; });}
  Future<void> _enableBiometricLock()async{
   try{
    final auth=LocalAuthentication();
@@ -450,11 +454,11 @@ class _AuthScreenState extends State<AuthScreen>{
    if(signup)field(name,tr('الاسم الظاهر','Display name')),field(email,tr('البريد الإلكتروني','Email')),field(password,tr('كلمة المرور','Password'),obscure:true),
    if(needMfa)...[Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(controller:mfaCode,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('رمز التحقق بخطوتين','Two-step code'),border:const OutlineInputBorder()))),
     FilledButton(onPressed:busy?null:verifyMfa,child:Text(tr('تأكيد الرمز','Confirm code'))),const SizedBox(height:8)],
-   if(error!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:Text(error!,style:const TextStyle(color:Colors.redAccent))),
+   if(error!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:Text(humanError(error),style:const TextStyle(color:Colors.redAccent))),
    const SizedBox(height:9),
    SizedBox(height:58,child:FilledButton(onPressed:busy?null:submit,style:FilledButton.styleFrom(backgroundColor:green,foregroundColor:kMidnight,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(29)),textStyle:const TextStyle(fontSize:15.5,fontWeight:FontWeight.w800),elevation:0),child:Text(busy?'...':signup?tr('إنشاء حساب','Create account'):tr('تسجيل الدخول','Sign in')))),
    const SizedBox(height:4),
-   TextButton(onPressed:()=>setState(()=>signup=!signup),child:Text(signup?tr('لديك حساب؟ تسجيل الدخول','Have an account? Sign in'):tr('إنشاء حساب جديد','Create a new account'))),
+   TextButton(onPressed:()=>setState((){signup=!signup;error=null;needMfa=false;}),child:Text(signup?tr('لديك حساب؟ تسجيل الدخول','Have an account? Sign in'):tr('إنشاء حساب جديد','Create a new account'))),
    TextButton(onPressed:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>ForgotPasswordScreen(initialEmail:email.text.trim()))),child:Text(tr('نسيت كلمة المرور؟','Forgot password?')))
   ]);
   final body=Center(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(26,20,26,30),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:430),child:form)));
@@ -473,7 +477,7 @@ class _AuthScreenState extends State<AuthScreen>{
    final ch=await db.auth.mfa.challenge(factorId:id);
    await db.auth.mfa.verify(factorId:id,challengeId:ch.id,code:mfaCode.text.trim());
    if(mounted)setState(()=>needMfa=false);
-  }catch(e){logError(e);if(mounted)setState(()=>error=humanError(e));}
+  }catch(e){logError(e);if(mounted)setState(()=>error=e);}
   finally{if(mounted)setState(()=>busy=false);}
  }
  Widget field(TextEditingController x,String label,{bool obscure=false})=>Padding(
