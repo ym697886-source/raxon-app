@@ -432,7 +432,11 @@ class RaxonConnectedApp extends StatelessWidget {
  // Direction lives inside MaterialApp: an outer Directionality is overridden by
  // the app's own locale direction, so the toggle would change words but not flow.
  builder:(ctx,child)=>ValueListenableBuilder<Country?>(valueListenable:displayCountry,builder:(ctx,_,__)=>Directionality(textDirection:en?TextDirection.ltr:TextDirection.rtl,child:child??const SizedBox.shrink())),
- home:kDemo?const MainShell():ValueListenableBuilder<bool>(valueListenable:lang,builder:(c,en,_)=>ValueListenableBuilder<bool>(valueListenable:backendReady,builder:(c,ready,_)=>StreamBuilder<AuthState>(stream:ready?db.auth.onAuthStateChange:null,builder:(c,s)=>ready&&db.auth.currentSession!=null?LockGate(child:MainShell()):AuthScreen())))));
+ // The demo shell must sit inside the same language listener the signed-in
+ // shell uses. A const MainShell here is the same widget instance on every
+ // rebuild, so the demo never relocalized its sport names when the language
+ // changed; a fresh instance inside the builder rebuilds the tree.
+ home:kDemo?ValueListenableBuilder<bool>(valueListenable:lang,builder:(c,en,_)=>MainShell()):ValueListenableBuilder<bool>(valueListenable:lang,builder:(c,en,_)=>ValueListenableBuilder<bool>(valueListenable:backendReady,builder:(c,ready,_)=>StreamBuilder<AuthState>(stream:ready?db.auth.onAuthStateChange:null,builder:(c,s)=>ready&&db.auth.currentSession!=null?LockGate(child:MainShell()):AuthScreen())))));
 }
 // Country is picked once at sign-up, stored on the profile, and reused when the
 // account is shown again.
@@ -578,17 +582,22 @@ class _MainShellState extends State<MainShell>{
  // five items. 0..4 are the bar items in order.
  int view=-1;
  final Set<int> visited={-1};
+ // These are built without const on purpose: a const widget is the same
+ // instance on every rebuild, so its subtree never rebuilds and the screen
+ // keeps the old language after a switch.
  Widget _page(int i)=>switch(i){
-  -1=>const Dashboard(),0=>const SportsScreen(),1=>const MatchDatesScreen(),
-  2=>const AnalyzeScreen(),3=>const TournamentsScreen(),_=>const StoreScreen()};
+  -1=>Dashboard(),0=>SportsScreen(),1=>MatchDatesScreen(),
+  2=>AnalyzeScreen(),3=>TournamentsScreen(),_=>StoreScreen()};
  void _go(int i){setState((){view=i;visited.add(i);});}
- void _push(Widget page){Navigator.push(context,MaterialPageRoute(builder:(_)=>page));}
+ // Pushed pages get the same treatment: the route listens to the language and
+ // builds a fresh page each time, so a screen opened before a switch relocalizes.
+ void _push(Widget Function() build){Navigator.push(context,MaterialPageRoute(builder:(_)=>ValueListenableBuilder<bool>(valueListenable:lang,builder:(c,en,_)=>build())));}
  @override Widget build(BuildContext c)=>Scaffold(
   body:SafeArea(bottom:false,child:Column(children:[
    RaxonTopBar(
     onHome:()=>_go(-1),
-    onRanking:()=>_push(const RankingScreen()),
-    onSettings:()=>_push(const ProfileScreen()),
+    onRanking:()=>_push(()=>RankingScreen()),
+    onSettings:()=>_push(()=>ProfileScreen()),
    ),
    Expanded(child:IndexedStack(index:view+1,children:List.generate(6,(i)=>visited.contains(i-1)?_page(i-1):const SizedBox.shrink()))),
   ])),
@@ -906,7 +915,47 @@ class _RankCard extends StatelessWidget{
   ]),
  ]));
 }
-class SportsScreen extends StatelessWidget{const SportsScreen({super.key});@override Widget build(BuildContext c)=>Frame(tr('رياضاتك','Your sports'),FutureBuilder<List<Map<String,dynamic>>>(future:db.from('sports').select('*').eq('is_active',true),builder:(c,s){if(s.hasError)return ErrorBox(s.error);if(!s.hasData)return const Busy();return Column(children:s.data!.map((x)=>Card(child:ListTile(leading:const Icon(Icons.sports_tennis,color:mint),title:Text(pick(x['name_ar'],x['name_en']).isEmpty?'${x['slug']}':pick(x['name_ar'],x['name_en'])),subtitle:Text(lang.value?'':'${x['name_en']??''}'),trailing:Icon(fwdIcon),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>SportSkills(id:'${x['id']}',name:pick(x['name_ar'],x['name_en']))))))).toList());}));}
+// The sports list, with a search box that filters as he types. It matches the
+// Arabic name, the English name and the slug, so "تنس" and "tennis" both find
+// the same sport. The bar and the ranking are untouched by it.
+class SportsScreen extends StatefulWidget{const SportsScreen({super.key});@override State<SportsScreen> createState()=>_SportsScreenState();}
+class _SportsScreenState extends State<SportsScreen>{
+ String query='';
+ bool _matches(Map<String,dynamic> x){
+  final q=query.trim().toLowerCase();
+  if(q.isEmpty)return true;
+  final ar='${x['name_ar']??''}'.toLowerCase();
+  final en='${x['name_en']??''}'.toLowerCase();
+  final slug='${x['slug']??''}'.toLowerCase();
+  return ar.contains(q)||en.contains(q)||slug.contains(q);
+ }
+ @override Widget build(BuildContext c)=>Frame(tr('رياضاتك','Your sports'),Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+  TextField(
+   onChanged:(v)=>setState(()=>query=v),
+   textInputAction:TextInputAction.search,
+   style:const TextStyle(fontSize:14),
+   decoration:InputDecoration(
+    isDense:true,
+    hintText:tr('ابحث عن رياضة','Search sports'),
+    hintStyle:const TextStyle(color:muted,fontSize:13),
+    prefixIcon:const Icon(Icons.search,color:muted,size:20),
+    filled:true,fillColor:panel,
+    contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:14),
+    border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none),
+    enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:const BorderSide(color:Color(0xFF1B2434))),
+    focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:const BorderSide(color:green)),
+   ),
+  ),
+  const SizedBox(height:12),
+  FutureBuilder<List<Map<String,dynamic>>>(future:db.from('sports').select('*').eq('is_active',true),builder:(c,s){
+   if(s.hasError)return ErrorBox(s.error);
+   if(!s.hasData)return const Busy();
+   final rows=s.data!.where(_matches).toList();
+   if(rows.isEmpty)return InfoCard(tr('لا توجد رياضة بهذا الاسم.','No sport matches that name.'));
+   return Column(children:rows.map((x)=>Card(child:ListTile(leading:const Icon(Icons.sports_tennis,color:mint),title:Text(pick(x['name_ar'],x['name_en']).isEmpty?'${x['slug']}':pick(x['name_ar'],x['name_en'])),subtitle:Text(lang.value?'':'${x['name_en']??''}'),trailing:Icon(fwdIcon),onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>SportSkills(id:'${x['id']}',name:pick(x['name_ar'],x['name_en']))))))).toList());
+  }),
+ ]));
+}
 class SportSkills extends StatelessWidget{final String id,name;const SportSkills({super.key,required this.id,required this.name});@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:Text(name)),body:FutureBuilder<List<Map<String,dynamic>>>(future:db.from('skill_catalog').select('*').eq('sport_id',id),builder:(c,s){if(s.hasError)return ErrorBox(s.error);if(!s.hasData)return const Busy();return ListView(padding:const EdgeInsets.all(16),children:[...s.data!.map((x)=>InfoCard(pick(x['name_ar'],x['name_en']).isEmpty?'${x['slug']}':pick(x['name_ar'],x['name_en']))),InfoCard(tr('مستويات التقييم الحالية مسودات، وليست معيارًا رسميًا معتمدًا.','Current rating levels are drafts, not an official standard.'))]);}));}
 class MatchDatesScreen extends StatefulWidget{const MatchDatesScreen({super.key});@override State<MatchDatesScreen> createState()=>_MatchDatesScreenState();}
 class _MatchDatesScreenState extends State<MatchDatesScreen>{
@@ -1211,6 +1260,17 @@ class _AnalyzeScreenState extends State<AnalyzeScreen>{
  ]));
 }
 String _status(Object? s)=>switch('$s'){'completed'=>tr('مكتمل','Completed'),'processing'=>tr('قيد المعالجة','Processing'),'queued'=>tr('في الانتظار','Queued'),'failed'=>tr('فشل','Failed'),_=>tr('مرفوع','Uploaded')};
+// The analysis stores stroke names in English. The Arabic screen shows them in
+// Arabic; anything not in the map is shown as it was stored.
+String _strokeName(String s){
+ final k=s.toLowerCase().trim();
+ if(!lang.value)return s;
+ const m=<String,String>{
+  'forehand':'ضربة أمامية','backhand':'ضربة خلفية','serve':'إرسال','volley':'ضربة هوائية',
+  'smash':'ضربة ساحقة','movement/footwork':'الحركة وقدم العمل','footwork':'قدم العمل','movement':'الحركة',
+ };
+ return m[k]??s;
+}
 class _AnalysisResult extends StatelessWidget{
  final Map<String,dynamic> row;const _AnalysisResult({required this.row});
  @override Widget build(BuildContext c){
@@ -1218,7 +1278,10 @@ class _AnalysisResult extends StatelessWidget{
   final shots=(result['shots'] as List?)??const [];
   final overall=row['overall_score'];
   final points=row['points_awarded']??0;
-  final summary='${result['summary']??''}';
+  // The stored analysis carries both languages, and the screen shows whichever
+  // one the app is in now, so an analysis made in Arabic reads in English after
+  // a switch instead of being stuck in the language it was generated in.
+  final summary=pick(result['summary'],result['summary_en']);
   final noPlay = shots.isEmpty && ((overall is num) ? overall <= 0 : true);
   if(noPlay){
    return Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -1236,13 +1299,12 @@ class _AnalysisResult extends StatelessWidget{
    ]),
    const SizedBox(height:8),
    if(shots.isNotEmpty)...shots.map((s){final m=(s as Map);return Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[
-    SizedBox(width:110,child:Text('${m['stroke']??''}',style:const TextStyle(fontWeight:FontWeight.w600))),
+    SizedBox(width:110,child:Text(_strokeName('${m['stroke']??''}'),style:const TextStyle(fontWeight:FontWeight.w600))),
     Directionality(textDirection:TextDirection.ltr,child:Text('${m['score']??'—'}/10',style:const TextStyle(color:green))),
     const SizedBox(width:8),
-    Expanded(child:Text('${m['note']??''}',style:const TextStyle(color:muted,fontSize:12))),
+    Expanded(child:Text(pick(m['note'],m['note_en']),style:const TextStyle(color:muted,fontSize:12))),
    ]));}),
    if(summary.isNotEmpty)...[const SizedBox(height:8),Text(summary)],
-   if('${result['summary_en']??''}'.isNotEmpty)...[const SizedBox(height:6),Text('${result['summary_en']}',style:const TextStyle(color:muted,fontSize:12))],
    const SizedBox(height:8),
    Text('${tr('النموذج','Model')}: ${row['model_version']??'—'}',style:const TextStyle(color:muted,fontSize:11)),
   ])));
