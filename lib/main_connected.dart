@@ -570,34 +570,36 @@ class _AuthScreenState extends State<AuthScreen>{
 }
 class MainShell extends StatefulWidget{const MainShell({super.key});@override State<MainShell> createState()=>_MainShellState();}
 class _MainShellState extends State<MainShell>{
- int view=0;                       // 0 = dashboard, 1..5 = the five bar items
+ int view=0;                       // 0..4 = the five bar items, home first
  final Set<int> visited={0};
  Widget _page(int i)=>switch(i){
-  0=>const Dashboard(),1=>const SportsScreen(),2=>const MatchDatesScreen(),
-  3=>const AnalyzeScreen(),4=>const RankingScreen(),_=>const StoreScreen()};
+  0=>const Dashboard(),1=>const MatchDatesScreen(),2=>const AnalyzeScreen(),
+  3=>const TournamentsScreen(),_=>const StoreScreen()};
  void _go(int i){setState((){view=i;visited.add(i);});}
  void _push(Widget page){Navigator.push(context,MaterialPageRoute(builder:(_)=>page));}
  @override Widget build(BuildContext c)=>Scaffold(
   body:SafeArea(bottom:false,child:Column(children:[
    RaxonTopBar(
     onHome:()=>_go(0),
+    onRanking:()=>_push(const RankingScreen()),
     onSettings:()=>_push(const ProfileScreen()),
    ),
-   Expanded(child:IndexedStack(index:view,children:List.generate(6,(i)=>visited.contains(i)?_page(i):const SizedBox.shrink()))),
+   Expanded(child:IndexedStack(index:view,children:List.generate(5,(i)=>visited.contains(i)?_page(i):const SizedBox.shrink()))),
   ])),
-  bottomNavigationBar:RaxonNavBar(index:view-1,onChanged:(i)=>_go(i+1)),
+  bottomNavigationBar:RaxonNavBar(index:view,onChanged:(i)=>_go(i)),
  );
 }
 // Home on one side, Settings on the other; the pair mirrors with the language.
 class RaxonTopBar extends StatelessWidget{
- final VoidCallback onHome;final VoidCallback onSettings;
- const RaxonTopBar({super.key,required this.onHome,required this.onSettings});
+ final VoidCallback onHome;final VoidCallback onRanking;final VoidCallback onSettings;
+ const RaxonTopBar({super.key,required this.onHome,required this.onRanking,required this.onSettings});
  @override Widget build(BuildContext c)=>Container(
   height:56,padding:const EdgeInsets.symmetric(horizontal:4),
   child:Stack(alignment:Alignment.center,children:[
    const Text('RAXON',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:2.5,fontSize:16)),
    Row(children:[
     IconButton(tooltip:tr('الرئيسية','Home'),onPressed:onHome,icon:const Icon(Icons.home_rounded,color:mint,size:22)),
+    IconButton(tooltip:tr('الترتيب','Ranking'),onPressed:onRanking,icon:const Icon(Icons.leaderboard_outlined,color:mint,size:22)),
     const Spacer(),
     IconButton(tooltip:tr('الإعدادات','Settings'),onPressed:onSettings,icon:const Icon(Icons.settings_outlined,color:mint,size:22)),
     IconButton(tooltip:tr('English','العربية'),onPressed:()=>setLang(!lang.value),icon:const Icon(Icons.translate,color:mint,size:22)),
@@ -611,10 +613,10 @@ class RaxonNavBar extends StatelessWidget{
  final int index;final ValueChanged<int> onChanged;
  const RaxonNavBar({super.key,required this.index,required this.onChanged});
  static const List<List<String>> labels=<List<String>>[
-  ['الرياضات','Sports'],['المباريات','Matches'],['التحليل','Analyze'],['الترتيب','Ranking'],['المتجر','Store'],
+  ['الرئيسية','Home'],['المباريات','Matches'],['التحليل','Analyze'],['البطولات','Tournaments'],['المتجر','Store'],
  ];
  static const List<IconData> icons=<IconData>[
-  Icons.grid_view_rounded,Icons.sports_tennis,Icons.analytics_rounded,Icons.leaderboard_outlined,Icons.storefront,
+  Icons.home_rounded,Icons.sports_tennis,Icons.analytics_rounded,Icons.emoji_events_outlined,Icons.storefront,
  ];
  static const Color _ink=Color(0xFF07080B);
  @override Widget build(BuildContext c)=>Container(
@@ -1339,6 +1341,16 @@ String _initials(String name) {
  return parts.first.substring(0, 1);
 }
 
+
+class TournamentsScreen extends StatelessWidget{const TournamentsScreen({super.key});@override Widget build(BuildContext c)=>Frame(tr('البطولات','Tournaments'),Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+ const SizedBox(height:10),
+ const Icon(Icons.emoji_events_outlined,size:56,color:Color(0xFF4A5262)),
+ const SizedBox(height:14),
+ Text(tr('لا توجد بطولات','No tournaments'),textAlign:TextAlign.center,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
+ const SizedBox(height:8),
+ Text(tr('لا توجد بطولات معروضة الآن.','There are no tournaments listed right now.'),textAlign:TextAlign.center,style:const TextStyle(color:muted,fontSize:13)),
+]));
+}
 class ExchangeSection extends StatefulWidget{const ExchangeSection({super.key});@override State<ExchangeSection> createState()=>_ExchangeSectionState();}
 class _ExchangeSectionState extends State<ExchangeSection>{
  List<Map<String,dynamic>> sports=const [];String? sportId;List<Map<String,dynamic>> board=const [];List<Map<String,dynamic>> history=const [];bool loading=true;String? error;
