@@ -32,6 +32,7 @@ jobs:
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
           echo "FLUTTER_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           if [ -d integration_test ]; then
+            rm -rf "$PROJECT_DIR/integration_test"
             cp -r integration_test "$PROJECT_DIR/integration_test"
           else
             echo "ERROR: no integration_test/ directory"; exit 1
@@ -105,6 +106,7 @@ jobs:
           echo "Project found: $PROJECT_DIR"
           # The suite lives in the repo tree, not in the shippable zip.
           if [ -d test ]; then
+            rm -rf "$PROJECT_DIR/test"
             cp -r test "$PROJECT_DIR/test"
             echo "test suite copied into the project"
           else
@@ -115,6 +117,7 @@ jobs:
           # last copy someone built it with, so without this the suite would
           # prove the zip is fine instead of proving the commit is.
           if [ -d lib ]; then
+            rm -rf "$PROJECT_DIR/lib"
             cp -r lib "$PROJECT_DIR/lib"
             echo "lib copied into the project"
           else
@@ -214,6 +217,7 @@ jobs:
           # The APK must be built from the lib/ in this commit, not from the
           # copy the zip was last packaged with.
           if [ -d lib ]; then
+            rm -rf "$PROJECT_DIR/lib"
             cp -r lib "$PROJECT_DIR/lib"
             echo "lib copied into the project"
           else
@@ -308,9 +312,11 @@ jobs:
           echo "FLUTTER_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           # The bundle is built from this commit's lib/, web/ and tool/, not from
           # whatever the zip was packaged with.
+          rm -rf "$PROJECT_DIR/lib"
           cp -r lib "$PROJECT_DIR/lib"
           rm -rf "$PROJECT_DIR/web"
           cp -r web "$PROJECT_DIR/web"
+          rm -rf "$PROJECT_DIR/tool"
           cp -r tool "$PROJECT_DIR/tool"
 
       - name: Setup Flutter
