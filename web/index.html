@@ -57,6 +57,13 @@
 
   <title>RAXON</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    /* The accessibility layer's text nodes must never paint a selection
+       highlight: a stray selection on a name or a score reads as a yellow
+       underline across the row. */
+    flt-semantics, flt-semantics * { -webkit-user-select: none !important; user-select: none !important; }
+    flt-semantics::selection, flt-semantics *::selection { background: transparent !important; color: inherit !important; }
+  </style>
   <link rel="stylesheet" href="raxon-intro.css">
   <link rel="preload" as="image" href="assets/assets/raxon_mark_dark.png">
 </head>

@@ -118,6 +118,78 @@ String tr(String ar,String en)=>lang.value?en:ar;
 // never reach the UI; the raw error and stack go to the log instead, so
 // debugging keeps its detail.
 const bool kErrorDemo = bool.fromEnvironment('ERROR_DEMO');
+
+// ---- demo build -------------------------------------------------------------
+// --dart-define=DEMO=true builds the review copy: it opens straight into the app
+// as a demo player, with no sign-in, and a ranking that reads without an
+// account. Every screen that shows sample numbers says so on the screen.
+const bool kDemo = bool.fromEnvironment('DEMO');
+const String demoPlayerAr = 'لاعب تجريبي';
+const String demoPlayerEn = 'Demo Player';
+const int demoPoints = 1250;
+
+class DemoSport { final String slug, ar, en; const DemoSport(this.slug, this.ar, this.en); }
+const List<DemoSport> demoSports = <DemoSport>[
+ DemoSport('tennis', 'التنس', 'Tennis'),
+ DemoSport('padel', 'البادل', 'Padel'),
+ DemoSport('squash', 'الاسكواش', 'Squash'),
+ DemoSport('table-tennis', 'تنس الطاولة', 'Table Tennis'),
+ DemoSport('badminton', 'الريشة الطائرة', 'Badminton'),
+ DemoSport('pickleball', 'البيكل بول', 'Pickleball'),
+ DemoSport('speedball', 'كرة السرعة', 'Speedball'),
+];
+// The demo player's own analysis scores, one per sport.
+const Map<String, double> demoMyScores = <String, double>{
+ 'tennis': 7.8, 'padel': 9.1, 'squash': 6.4, 'table-tennis': 5.9,
+ 'badminton': 7.2, 'pickleball': 8.3, 'speedball': 6.8,
+};
+String demoLevelKey(double s) => s >= 9 ? 'elite' : s >= 8 ? 'expert' : s >= 7 ? 'advanced' : s >= 6 ? 'upper_intermediate' : s >= 5 ? 'intermediate' : s >= 4 ? 'novice' : 'beginner';
+// The seeded players each sport shows while the project has no publicly readable
+// analysis scores: a fixed spread, so the order is visible with 9.5 at the top.
+const Map<String, List<List<String>>> demoSeedNames = <String, List<List<String>>>{
+ 'tennis': [['عمر سليم', 'Omar Selim'], ['كريم عادل', 'Karim Adel'], ['هنا فتحي', 'Hana Fathy'], ['طارق نبيل', 'Tarek Nabil'], ['نور حسن', 'Nour Hassan']],
+ 'padel': [['ليلى مراد', 'Layla Mourad'], ['سيف الدين', 'Seif Eldin'], ['مروان فؤاد', 'Marwan Fouad'], ['دينا سمير', 'Dina Samir'], ['أحمد رامي', 'Ahmed Rami']],
+ 'squash': [['ياسمين علي', 'Yasmin Ali'], ['حسام الدين', 'Hossam Eldin'], ['رامي صبري', 'Ramy Sabry'], ['سلمى نبيل', 'Salma Nabil'], ['شريف عاطف', 'Sherif Atef']],
+ 'table-tennis': [['محمد عادل', 'Mohamed Adel'], ['إيمان حسن', 'Eman Hassan'], ['عادل كمال', 'Adel Kamal'], ['فرح ياسر', 'Farah Yasser'], ['باسم سامي', 'Bassem Samy']],
+ 'badminton': [['أمينة رشدي', 'Amina Roshdy'], ['زياد ماهر', 'Ziad Maher'], ['نادين فؤاد', 'Nadine Fouad'], ['خالد منير', 'Khaled Mounir'], ['روان طارق', 'Rawan Tarek']],
+ 'pickleball': [['طارق حسن', 'Tarek Hassan'], ['مي عبد الله', 'Mai Abdallah'], ['يوسف عادل', 'Youssef Adel'], ['سارة نبيل', 'Sara Nabil'], ['حسن عمر', 'Hassan Omar']],
+ 'speedball': [['مصطفى كامل', 'Mostafa Kamel'], ['نورهان سامي', 'Nourhan Samy'], ['عمر فتحي', 'Omar Fathy'], ['هبة مجدي', 'Heba Magdy'], ['أيمن رفعت', 'Ayman Refaat']],
+};
+const List<double> demoSeedScores = <double>[9.5, 8.4, 7.3, 6.1, 5.2];
+// One row per player: rank, both names, the analysis score, and whether the row
+// is seeded demo data instead of a real account.
+List<Map<String, dynamic>> demoBoard(String slug) {
+ final mine = demoMyScores[slug] ?? 6.5;
+ final names = demoSeedNames[slug] ?? const <List<String>>[];
+ final rows = <Map<String, dynamic>>[];
+ for (var i = 0; i < names.length && i < demoSeedScores.length; i++) {
+  rows.add(<String, dynamic>{'ar': names[i][0], 'en': names[i][1], 'score': demoSeedScores[i], 'demo': true});
+ }
+ rows.add(<String, dynamic>{'ar': demoPlayerAr, 'en': demoPlayerEn, 'score': mine, 'demo': true, 'me': true});
+ rows.sort((a, b) => (b['score'] as double).compareTo(a['score'] as double));
+ for (var i = 0; i < rows.length; i++) { rows[i]['rank'] = i + 1; }
+ return rows;
+}
+// The demo player's own position in a sport's board.
+int demoRankFor(String slug) {
+ for (final r in demoBoard(slug)) { if (r['me'] == true) return (r['rank'] as num).toInt(); }
+ return 0;
+}
+// A marker on every screen whose numbers are samples, so nothing on the demo
+// build can be mistaken for the live product.
+class DemoBanner extends StatelessWidget {
+ const DemoBanner({super.key});
+ @override Widget build(BuildContext c) => Container(
+  margin: const EdgeInsets.only(bottom: 12),
+  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+  decoration: BoxDecoration(color: const Color(0x1AE9FF41), border: Border.all(color: const Color(0x33E9FF41)), borderRadius: BorderRadius.circular(14)),
+  child: Row(children: [
+   Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: BoxDecoration(color: green, borderRadius: BorderRadius.circular(999)), child: const Text('DEMO', style: TextStyle(color: Color(0xFF07080B), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .6))),
+   const SizedBox(width: 8),
+   Expanded(child: Text(tr('نسخة تجريبية بدون تسجيل دخول. الأرقام تجريبية.', 'Demo build with no sign-in. The numbers are sample data.'), style: const TextStyle(fontSize: 11.5, color: mint))),
+  ]),
+ );
+}
 void logError(Object? e, [StackTrace? st]) {
   debugPrint('[raxon] error ${e.runtimeType}: $e');
   if (st != null) debugPrint('[raxon] $st');
@@ -193,11 +265,6 @@ String levelLabel(String key)=>switch(key){
   'elite'=>tr('نخبة','Elite'),
   _=>key,
 };
-String _tourStatus(Object? s)=>switch('$s'){
-  'open'=>tr('مفتوحة','Open'),'closed'=>tr('مغلقة','Closed'),'draft'=>tr('مسودة','Draft'),
-  'running'=>tr('جارية','Running'),'finished'=>tr('منتهية','Finished'),'cancelled'=>tr('ملغاة','Cancelled'),
-  _=>'${s??''}',
-};
 // The language choice is made once and kept: the auth screen can set it before
 // sign-in, and the rest of the app reads the same value after login.
 Future<void> setLang(bool en) async {
@@ -259,6 +326,9 @@ class _RaxonRootState extends State<RaxonRoot> {
       if (mounted) setState(() => phase = 'ready');
     } catch (e) {
       logError(e);
+      // The demo build opens without the backend: nothing it shows needs an account,
+      // and a failed boot screen would block the review.
+      if (kDemo) { backendReady.value = true; if (mounted) setState(() => phase = 'ready'); return; }
       if (mounted) setState(() { phase = 'failed'; error = humanError(e); });
     }
   }
@@ -354,11 +424,15 @@ class ConfigScreen extends StatelessWidget {
 class RaxonConnectedApp extends StatelessWidget {
  const RaxonConnectedApp({super.key});
  @override Widget build(BuildContext c)=>ValueListenableBuilder<bool>(valueListenable:lang,builder:(c,en,_)=>MaterialApp(title:tr('راكسون','RAXON'),debugShowCheckedModeBanner:false,
- theme:ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:navy,colorScheme:const ColorScheme.dark(primary:green,secondary:mint,surface:panel),useMaterial3:true),
+ theme:ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:navy,colorScheme:const ColorScheme.dark(primary:green,secondary:mint,surface:panel),useMaterial3:true,
+ // No text selection paint anywhere in the demo: the app's accent is lime, so a
+ // stray selection on a name or a score reads as a yellow underline across the
+ // row instead of a highlight.
+ textSelectionTheme:const TextSelectionThemeData(selectionColor:Colors.transparent,selectionHandleColor:Colors.transparent,cursorColor:green)),
  // Direction lives inside MaterialApp: an outer Directionality is overridden by
  // the app's own locale direction, so the toggle would change words but not flow.
  builder:(ctx,child)=>ValueListenableBuilder<Country?>(valueListenable:displayCountry,builder:(ctx,_,__)=>Directionality(textDirection:en?TextDirection.ltr:TextDirection.rtl,child:child??const SizedBox.shrink())),
- home:ValueListenableBuilder<bool>(valueListenable:lang,builder:(c,en,_)=>ValueListenableBuilder<bool>(valueListenable:backendReady,builder:(c,ready,_)=>StreamBuilder<AuthState>(stream:ready?db.auth.onAuthStateChange:null,builder:(c,s)=>ready&&db.auth.currentSession!=null?LockGate(child:MainShell()):AuthScreen())))));
+ home:kDemo?const MainShell():ValueListenableBuilder<bool>(valueListenable:lang,builder:(c,en,_)=>ValueListenableBuilder<bool>(valueListenable:backendReady,builder:(c,ready,_)=>StreamBuilder<AuthState>(stream:ready?db.auth.onAuthStateChange:null,builder:(c,s)=>ready&&db.auth.currentSession!=null?LockGate(child:MainShell()):AuthScreen())))));
 }
 // Country is picked once at sign-up, stored on the profile, and reused when the
 // account is shown again.
@@ -500,34 +574,36 @@ class _AuthScreenState extends State<AuthScreen>{
 }
 class MainShell extends StatefulWidget{const MainShell({super.key});@override State<MainShell> createState()=>_MainShellState();}
 class _MainShellState extends State<MainShell>{
- int view=0;                       // 0 = dashboard, 1..5 = the five bar items
+ int view=0;                       // 0..4 = the five bar items, home first
  final Set<int> visited={0};
  Widget _page(int i)=>switch(i){
-  0=>const Dashboard(),1=>const SportsScreen(),2=>const MatchDatesScreen(),
-  3=>const AnalyzeScreen(),4=>const TournamentsScreen(),_=>const StoreScreen()};
+  0=>const Dashboard(),1=>const MatchDatesScreen(),2=>const AnalyzeScreen(),
+  3=>const TournamentsScreen(),_=>const StoreScreen()};
  void _go(int i){setState((){view=i;visited.add(i);});}
  void _push(Widget page){Navigator.push(context,MaterialPageRoute(builder:(_)=>page));}
  @override Widget build(BuildContext c)=>Scaffold(
   body:SafeArea(bottom:false,child:Column(children:[
    RaxonTopBar(
     onHome:()=>_go(0),
+    onRanking:()=>_push(const RankingScreen()),
     onSettings:()=>_push(const ProfileScreen()),
    ),
-   Expanded(child:IndexedStack(index:view,children:List.generate(6,(i)=>visited.contains(i)?_page(i):const SizedBox.shrink()))),
+   Expanded(child:IndexedStack(index:view,children:List.generate(5,(i)=>visited.contains(i)?_page(i):const SizedBox.shrink()))),
   ])),
-  bottomNavigationBar:RaxonNavBar(index:view-1,onChanged:(i)=>_go(i+1)),
+  bottomNavigationBar:RaxonNavBar(index:view,onChanged:(i)=>_go(i)),
  );
 }
 // Home on one side, Settings on the other; the pair mirrors with the language.
 class RaxonTopBar extends StatelessWidget{
- final VoidCallback onHome;final VoidCallback onSettings;
- const RaxonTopBar({super.key,required this.onHome,required this.onSettings});
+ final VoidCallback onHome;final VoidCallback onRanking;final VoidCallback onSettings;
+ const RaxonTopBar({super.key,required this.onHome,required this.onRanking,required this.onSettings});
  @override Widget build(BuildContext c)=>Container(
   height:56,padding:const EdgeInsets.symmetric(horizontal:4),
   child:Stack(alignment:Alignment.center,children:[
    const Text('RAXON',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:2.5,fontSize:16)),
    Row(children:[
     IconButton(tooltip:tr('الرئيسية','Home'),onPressed:onHome,icon:const Icon(Icons.home_rounded,color:mint,size:22)),
+    IconButton(tooltip:tr('الترتيب','Ranking'),onPressed:onRanking,icon:const Icon(Icons.leaderboard_outlined,color:mint,size:22)),
     const Spacer(),
     IconButton(tooltip:tr('الإعدادات','Settings'),onPressed:onSettings,icon:const Icon(Icons.settings_outlined,color:mint,size:22)),
     IconButton(tooltip:tr('English','العربية'),onPressed:()=>setLang(!lang.value),icon:const Icon(Icons.translate,color:mint,size:22)),
@@ -541,10 +617,10 @@ class RaxonNavBar extends StatelessWidget{
  final int index;final ValueChanged<int> onChanged;
  const RaxonNavBar({super.key,required this.index,required this.onChanged});
  static const List<List<String>> labels=<List<String>>[
-  ['الرياضات','Sports'],['المباريات','Matches'],['التحليل','Analyze'],['البطولات','Tournaments'],['المتجر','Store'],
+  ['الرئيسية','Home'],['المباريات','Matches'],['التحليل','Analyze'],['البطولات','Tournaments'],['المتجر','Store'],
  ];
  static const List<IconData> icons=<IconData>[
-  Icons.grid_view_rounded,Icons.sports_tennis,Icons.analytics_rounded,Icons.emoji_events_outlined,Icons.storefront,
+  Icons.home_rounded,Icons.sports_tennis,Icons.analytics_rounded,Icons.emoji_events_outlined,Icons.storefront,
  ];
  static const Color _ink=Color(0xFF07080B);
  @override Widget build(BuildContext c)=>Container(
@@ -587,7 +663,7 @@ class Frame extends StatelessWidget{
 }
 class Dashboard extends StatefulWidget{const Dashboard({super.key});@override State<Dashboard> createState()=>_DashboardState();}
 class _DashboardState extends State<Dashboard>{
- String name='';double? overall;int points=0;int sportCount=0;int openTournaments=0;
+ String name='';double? overall;int points=0;int sportCount=0;
  List<Map<String,dynamic>> sports=const [];bool loading=true;
  // The sport chosen on the dashboard. Its numbers drive the hero rating, the level,
  // the trend chart and the Exchange rank; the overall figure stays its own value.
@@ -595,8 +671,24 @@ class _DashboardState extends State<Dashboard>{
  Map<String,List<double>> trends=<String,List<double>>{};
  Map<String,Map<String,dynamic>> latest=<String,Map<String,dynamic>>{};
  static const _prefsKey='dash_sport_id';
+ // The demo build has no account behind it, so the dashboard reads these values
+ // instead of the player's own rows. Every one of them is labelled demo on screen.
+ void demoState(){
+  setState((){
+   name=tr(demoPlayerAr,demoPlayerEn);
+   points=demoPoints;
+   sports=demoSports.map((s)=><String,dynamic>{'id':s.slug,'slug':s.slug,'name_ar':s.ar,'name_en':s.en,'score':demoMyScores[s.slug],'level_key':demoLevelKey(demoMyScores[s.slug]??0)}).toList();
+   sportCount=sports.length;
+   overall=demoMyScores.values.reduce((a,b)=>a+b)/demoMyScores.length;
+   selId=demoSports.first.slug;
+   trends={for(final s in demoSports) s.slug:<double>[(demoMyScores[s.slug]??0)-1.2,(demoMyScores[s.slug]??0)-0.8,(demoMyScores[s.slug]??0)-0.5,(demoMyScores[s.slug]??0)-0.2,demoMyScores[s.slug]??0]};
+   latest={for(final s in demoSports) s.slug:<String,dynamic>{'rank':demoRankFor(s.slug),'rating_score':demoMyScores[s.slug]}};
+   loading=false;
+  });
+ }
  @override void initState(){super.initState();load();}
  Future<void> load()async{
+  if(kDemo){demoState();return;}
   final uid=db.auth.currentUser?.id;
   try{
    final profile=await db.from('profiles').select('display_name, username').eq('id',uid??'').maybeSingle();
@@ -606,7 +698,6 @@ class _DashboardState extends State<Dashboard>{
    final byId=<String,Map<String,dynamic>>{for(final r in ratings) '${r['sport_id']}':r};
    final rows=<Map<String,dynamic>>[];
    for(final s in sp){final r=byId['${s['id']}'];rows.add({...s,'score':r?['score'],'level_key':r?['level_key']});}
-   final tours=List<Map<String,dynamic>>.from(await db.from('tournaments').select('id').eq('status','open'));
    List<Map<String,dynamic>> latestRows=const [];
    List<Map<String,dynamic>> snaps=const [];
    if(uid!=null){
@@ -630,7 +721,7 @@ class _DashboardState extends State<Dashboard>{
    if(mounted)setState((){
     name='${profile?['display_name']??profile?['username']??db.auth.currentUser?.email??''}';
     points=(bal?['points_balance'] as num?)?.toInt()??0;
-    sports=rows;sportCount=ratings.length;openTournaments=tours.length;
+    sports=rows;sportCount=ratings.length;
     overall=scores.isEmpty?null:scores.reduce((a,b)=>a+b)/scores.length;
     latest=bySportLatest;trends=bySportTrend;
     selId=valid?keep:(bestScore>0?best:null);
@@ -647,23 +738,23 @@ class _DashboardState extends State<Dashboard>{
   final row=sel==null?null:latest[sel];
   return DashboardBody(
    loading:loading,name:name,overall:overall,points:points,sportCount:sportCount,
-   openTournaments:openTournaments,sports:sports,
+   sports:sports,
    selectedSportId:sel,onSelectSport:_select,
    trend:sel==null?const <double>[]:(trends[sel]??const <double>[]),
    rank:(row?['rank'] as num?)?.toInt(),rankScore:(row?['rating_score'] as num?)?.toDouble(),
-   onTournaments:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const TournamentsScreen())),
+   onRanking:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>const RankingScreen())),
   );
  }
 }
 class DashboardBody extends StatelessWidget{
- final bool loading;final String name;final double? overall;final int points,sportCount,openTournaments;
+ final bool loading;final String name;final double? overall;final int points,sportCount;
  final List<Map<String,dynamic>> sports;final List<double> trend;final int? rank;final double? rankScore;
  final String? selectedSportId;final ValueChanged<String> onSelectSport;
- final VoidCallback onTournaments;
+ final VoidCallback onRanking;
  const DashboardBody({super.key,required this.loading,required this.name,required this.overall,required this.points,
-  required this.sportCount,required this.openTournaments,required this.sports,required this.trend,
+  required this.sportCount,required this.sports,required this.trend,
   required this.rank,required this.rankScore,required this.selectedSportId,required this.onSelectSport,
-  required this.onTournaments});
+  required this.onRanking});
  @override Widget build(BuildContext c){
   Map<String,dynamic> sel=<String,dynamic>{};
   if(sports.isNotEmpty){
@@ -682,6 +773,7 @@ class DashboardBody extends StatelessWidget{
    return ListView(padding:const EdgeInsets.all(16),children:[
     Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:kMaxContentWidth),child:
      loading?const Busy():Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      if(kDemo)const DemoBanner(),
       _HeroCard(name:name,overall:overall,points:points,sportName:selName,
        compact:cons.maxHeight<520,
        sportScore:(sel['score'] as num?)?.toDouble(),
@@ -692,7 +784,7 @@ class DashboardBody extends StatelessWidget{
       Row(children:[
        Expanded(child:_StatCard(label:tr('الرياضات','Sports'),value:'$sportCount',icon:Icons.sports_tennis)),
        const SizedBox(width:12),
-       Expanded(child:_StatCard(label:tr('بطولات مفتوحة','Open tournaments'),value:'$openTournaments',icon:Icons.emoji_events_outlined)),
+       Expanded(child:_StatCard(label:tr('مركزك','Your rank'),value:rank==null?'—':'#$rank',icon:Icons.leaderboard_outlined)),
       ]),
       const SizedBox(height:12),
       _SectionTitle(tr('رياضاتك وتقييمك','Your sports and ratings')),
@@ -702,7 +794,7 @@ class DashboardBody extends StatelessWidget{
       const SizedBox(height:12),
       _RankCard(rank:rank,score:rankScore,sportName:selName),
       const SizedBox(height:12),
-      Card(child:ListTile(leading:const Icon(Icons.emoji_events,color:green),title:Text(tr('البطولات','Tournaments'),style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text(tr('انضم إلى بطولة قادمة','Join an upcoming tournament')),trailing:Icon(fwdIcon),onTap:onTournaments)),
+      Card(child:ListTile(leading:const Icon(Icons.leaderboard,color:green),title:Text(tr('الترتيب','Ranking'),style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text(tr('ترتيب اللاعبين بحسب درجة التحليل','Players ranked by their analysis score')),trailing:Icon(fwdIcon),onTap:onRanking)),
      ]),
     )),
    ]);
@@ -861,7 +953,7 @@ class _MatchDatesScreenState extends State<MatchDatesScreen>{
   await Navigator.push(context,MaterialPageRoute(builder:(_)=>_MatchDateDetailPage(token:parts.last)));
   if(mounted)await load();
  }
- @override Widget build(BuildContext c)=>Frame(tr('المباريات','Matches'),loading?const Busy():error!=null?ErrorBox(error!):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+ @override Widget build(BuildContext c)=>kDemo?const DemoMatchDates():Frame(tr('المباريات','Matches'),loading?const Busy():error!=null?ErrorBox(error!):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
   MatchDatesView(rows:rows,onCreate:create,onOpen:openRow),
   const SizedBox(height:6),
   TextButton.icon(onPressed:openLink,icon:const Icon(Icons.link,size:18),label:Text(tr('فتح رابط مشاركة','Open a shared link'))),
@@ -933,8 +1025,41 @@ class _MatchDateDetailPageState extends State<_MatchDateDetailPage>{
   );
  }
 }
-class StoreScreen extends StatelessWidget{const StoreScreen({super.key});@override Widget build(BuildContext c)=>Frame(tr('متجر RAXON','RAXON Store'),FutureBuilder<List<Map<String,dynamic>>>(future:db.from('store_items').select('*').eq('is_active',true),builder:(c,s){if(s.hasError)return ErrorBox(s.error);if(!s.hasData)return const Busy();if(s.data!.isEmpty)return InfoCard(tr('المتجر لا يحتوي منتجات متاحة حاليًا.','The store has no items available right now.'));return Column(children:s.data!.map((item)=>Card(child:ListTile(title:Text(_storeTitle(item)),subtitle:Text('${_storeSub(item).isEmpty?'':_storeSub(item)+' • '}${tr('السعر','Price')}: ${item['points_price']??item['price_points']??'—'} ${tr('نقطة','pts')}${item['stock']!=null?' • '+tr('المتوفر','in stock')+': ${item['stock']}':''}'),trailing:FilledButton(onPressed:()=>_redeem(c,'${item['id']}'),child:Text(tr('استبدال','Redeem')))))).toList());}));}
-Future<void> _redeem(BuildContext c,String id)async{try{final result=await db.functions.invoke('raxon-redeem-store-item',body:{'item_id':id});final data=result.data;final left=data is Map&&data['redemption'] is Map?(data['redemption'] as Map)['remaining_points']:null;if(c.mounted)ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text(result.status==200?tr('تم الاستبدال بنجاح','Redeemed')+(left!=null?tr(' • رصيدك الآن $left نقطة',' • your balance is now $left points'):''):tr('تعذر إتمام الاستبدال','Redemption failed')+': '+humanError(data is Map?data['error']??data:data))));}catch(e){if(c.mounted)ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text(tr('فشل الاستبدال','Redemption failed')+': '+humanError(e))));}}
+class StoreScreen extends StatelessWidget{const StoreScreen({super.key});@override Widget build(BuildContext c)=>Frame(tr('متجر RAXON','RAXON Store'),Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+ const SizedBox(height:10),
+ const Icon(Icons.storefront_outlined,size:56,color:Color(0xFF4A5262)),
+ const SizedBox(height:14),
+ Text(tr('المتجر فاضي حاليًا','The store is empty'),textAlign:TextAlign.center,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
+ const SizedBox(height:8),
+ Text(tr('لا توجد منتجات معروضة الآن.','No products are listed right now.'),textAlign:TextAlign.center,style:const TextStyle(color:muted,fontSize:13)),
+ const SizedBox(height:16),
+ InfoCard(tr('نقاطك محفوظة، وتُستخدم في المتجر عند إضافة المنتجات.','Your points are kept and can be spent in the store once products are added.')),
+]));
+}
+// The Matches tab in the demo build: the real list needs an account, so the demo
+// shows sample match dates and says they are samples.
+class DemoMatchDates extends StatelessWidget{
+ const DemoMatchDates({super.key});
+ @override Widget build(BuildContext c)=>Frame(tr('المباريات','Matches'),Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+  const DemoBanner(),
+  InfoCard(tr('قائمة المباريات تحتاج حسابًا. هذه أمثلة لعرض الشكل فقط.','The match list needs an account. These are samples that only show the layout.')),
+  const SizedBox(height:10),
+  _row(tr('البادل','Padel'),'2026-12-27 18:30',tr('نادي الجزيرة','Gezira Club'),'4/8'),
+  _row(tr('التنس','Tennis'),'2026-12-28 19:00',tr('نادي وادي دجلة','Wadi Degla Club'),'2/4'),
+  _row(tr('الاسكواش','Squash'),'2026-12-29 17:00',tr('مركز شباب المعادي','Maadi Youth Center'),'3/4'),
+ ]));
+ Widget _row(String sport,String when,String venue,String players)=>Padding(padding:const EdgeInsets.only(bottom:10),child:Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+  Row(children:[const Icon(Icons.event_available,color:green,size:20),const SizedBox(width:8),Expanded(child:Text(sport,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:15))),Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),decoration:BoxDecoration(color:Color(0x26E9FF41),borderRadius:BorderRadius.circular(999)),child:Text(tr('عامة','Public'),style:const TextStyle(fontSize:10,color:green)))]),
+  const SizedBox(height:8),
+  Text(fmtWhen(when),style:const TextStyle(color:mint,fontSize:13)),
+  const SizedBox(height:4),
+  Row(children:[const Icon(Icons.place_outlined,size:14,color:muted),const SizedBox(width:4),Expanded(child:Text(venue,style:const TextStyle(color:muted,fontSize:12)))]),
+  const SizedBox(height:6),
+  Row(children:[const Icon(Icons.group_outlined,size:14,color:muted),const SizedBox(width:4),Text('$players ${tr('لاعب','players')}',style:const TextStyle(color:muted,fontSize:12))]),
+ ]))));
+}
+String _fmtDate(Object? v)=>fmtWhen(v);
+
 class ProfileScreen extends StatefulWidget{const ProfileScreen({super.key});@override State<ProfileScreen> createState()=>_ProfileScreenState();}
 class _ProfileScreenState extends State<ProfileScreen>{
  String name='';DateTime? changedAt;Country? country;bool bioLock=false;
@@ -1072,7 +1197,7 @@ class _AnalyzeScreenState extends State<AnalyzeScreen>{
    return DropdownButtonFormField<String>(initialValue:sportId,decoration:InputDecoration(labelText:tr('الرياضة','Sport'),border:const OutlineInputBorder()),items:list.map((x)=>DropdownMenuItem(value:'${x['id']}',child:Text(pick(x['name_ar'],x['name_en']).isEmpty?'${x['slug']}':pick(x['name_ar'],x['name_en'])))).toList(),onChanged:busy?null:(v)=>setState(()=>sportId=v));
   }),
   const SizedBox(height:12),
-  FilledButton.icon(onPressed:busy?null:analyse,icon:const Icon(Icons.video_library_outlined),label:Text(busy?tr('جارٍ التحليل...','Analyzing...'):tr('اختر فيديو وحلّل','Pick a video and analyze'))),
+  if(kDemo)InfoCard(tr('التحليل بالفيديو غير مفعّل في النسخة التجريبية.','Video analysis is off in the demo build.')) else FilledButton.icon(onPressed:busy?null:analyse,icon:const Icon(Icons.video_library_outlined),label:Text(busy?tr('جارٍ التحليل...','Analyzing...'):tr('اختر فيديو وحلّل','Pick a video and analyze'))),
   if(busy)Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[const LinearProgressIndicator(),const SizedBox(height:10),Text(step,textAlign:TextAlign.center)]))),
   if(error!=null)InfoCard(error!),
   if(current!=null)_AnalysisResult(row:current!),
@@ -1122,73 +1247,138 @@ class _AnalysisResult extends StatelessWidget{
  }
 }
 
-class TournamentsScreen extends StatefulWidget{const TournamentsScreen({super.key});@override State<TournamentsScreen> createState()=>_TournamentsScreenState();}
-class _TournamentsScreenState extends State<TournamentsScreen>{
- List<Map<String,dynamic>> rows=const [];Map<String,int> counts={};Set<String> mine={};bool loading=true;String? error;
- @override void initState(){super.initState();load();}
- Future<void> load()async{
-  setState((){loading=true;error=null;});
-  try{
-   final t=await db.from('tournaments').select('*, sports(name_ar,name_en,slug)').order('starts_at');
-   final e=await db.from('tournament_entries').select('tournament_id, player_id');
-   final uid=db.auth.currentUser?.id;
-   final c=<String,int>{};final m=<String>{};
-   for(final row in e){final id='${row['tournament_id']}';c[id]=(c[id]??0)+1;if('${row['player_id']}'==uid)m.add(id);}
-   if(mounted)setState((){rows=List<Map<String,dynamic>>.from(t);counts=c;mine=m;loading=false;});
-  }catch(e){if(mounted)setState((){error=humanError(e);loading=false;});}
+
+// ---------------------------------------------------------------- ranking
+// The per-sport ranking: players ordered by the score the app's own video
+// analysis produced for them, highest first. It reads the project's public
+// ranking table (exchange_latest, which is fed from the analyses); until that
+// table holds rows it shows seeded demo players and says so on screen.
+class RankingScreen extends StatefulWidget { const RankingScreen({super.key}); @override State<RankingScreen> createState() => _RankingScreenState(); }
+class _RankingScreenState extends State<RankingScreen> {
+ List<Map<String, dynamic>> sports = const [];
+ String? sportId;
+ List<Map<String, dynamic>> rows = const [];
+ bool seeded = false; bool loading = true;
+ @override void initState() { super.initState(); init(); }
+ Future<void> init() async {
+  var list = <Map<String, dynamic>>[];
+  try {
+   list = List<Map<String, dynamic>>.from(await db.from('sports').select('id, slug, name_ar, name_en').eq('is_active', true));
+  } catch (e) { logError(e); }
+  if (list.isEmpty) {
+   list = demoSports.map((s) => <String, dynamic>{'id': s.slug, 'slug': s.slug, 'name_ar': s.ar, 'name_en': s.en}).toList();
+  }
+  if (!mounted) return;
+  setState(() { sports = list; sportId = '${list.first['id']}'; });
+  await load('${list.first['id']}', '${list.first['slug']}');
  }
- @override Widget build(BuildContext c)=>Frame(tr('البطولات','Tournaments'),Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-  if(loading)const Busy() else if(error!=null)ErrorBox(error!) else if(rows.isEmpty)InfoCard(tr('لا توجد بطولات مفتوحة حاليًا.','No open tournaments right now.'))
-  else ...rows.map((t){
-   final id='${t['id']}';final sport=(t['sports'] as Map?)??const {};
-   final joined=mine.contains(id);final n=counts[id]??0;final max=t['max_entries'];
-   return Padding(padding:const EdgeInsets.only(bottom:10),child:Card(child:ListTile(
-    leading:const Icon(Icons.emoji_events,color:green),
-    title:Text(pick(t['title_ar'],t['title_en'])),
-    subtitle:Text('${pick(sport['name_ar'],sport['name_en'])} • ${_fmtDate(t['starts_at'])}\n${pick(t['venue'],t['venue_en'])} • $n${max!=null?'/$max':''} ${tr('مشارك','players')} • ${t['entry_fee_points']} ${tr('نقطة','pts')}'),
-    isThreeLine:true,
-    trailing:Icon(joined?Icons.check_circle:fwdIcon,color:joined?green:muted),
-    onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>TournamentDetail(tournament:t,joined:joined,onChanged:load))),
-   )));
-  }),
- ]));
+ // Two sources, both the app's own analysis output. analysis_leaderboard is a
+ // read-only view over the completed analyses: one row per player per sport
+ // holding their best score, so the list is ordered by the score the analysis
+ // produced, highest first. exchange_latest is the older public ranking table
+ // and stays as a fallback.
+ Future<void> load(String id, String slug) async {
+  setState(() { loading = true; });
+  final uid = db.auth.currentUser?.id;
+  var board = <Map<String, dynamic>>[];
+  try {
+   final b = List<Map<String, dynamic>>.from(await db.from('analysis_leaderboard').select('player_id, display_name, score, completed_at').eq('sport_id', id).order('score', ascending: false).limit(20));
+   for (var i = 0; i < b.length; i++) {
+    final r = b[i];
+    final n = '${r['display_name'] ?? ''}'.trim();
+    board.add(<String, dynamic>{'rank': i + 1, 'ar': n, 'en': n, 'score': r['score'], 'demo': false, 'me': uid != null && '${r['player_id']}' == uid});
+   }
+  } catch (e) { logError(e); }
+  if (board.isEmpty) {
+   try {
+    final b = List<Map<String, dynamic>>.from(await db.from('exchange_latest').select('player_id, rank, rating_score').eq('sport_id', id).order('rank').limit(20));
+    if (b.isNotEmpty) {
+     final ids = b.map((r) => '${r['player_id']}').toList();
+     var byId = <String, Map<String, dynamic>>{};
+     try {
+      final p = await db.from('profiles').select('id, display_name, username').inFilter('id', ids);
+      byId = {for (final row in p) '${row['id']}': Map<String, dynamic>.from(row)};
+     } catch (e) { logError(e); }
+     for (final r in b) {
+      final p = byId['${r['player_id']}'] ?? const <String, dynamic>{};
+      final n = '${p['display_name'] ?? p['username'] ?? ''}'.trim();
+      board.add(<String, dynamic>{'rank': r['rank'], 'ar': n, 'en': n, 'score': r['rating_score'], 'demo': false, 'me': uid != null && '${r['player_id']}' == uid});
+     }
+    }
+   } catch (e) { logError(e); }
+  }
+  // Seeded players exist only in the demo build. The real app shows the honest
+  // empty state instead of inventing players.
+  var demo = false;
+  if (board.isEmpty && kDemo) { demo = true; board = demoBoard(slug); }
+  if (mounted) setState(() { rows = board; seeded = demo; loading = false; });
+ }
+ // The text style is set here rather than inherited: a pushed route inherits a
+ // style that paints the title and the player names in red with a double
+ // underline, which reads as an error mark across the board.
+ @override Widget build(BuildContext c) => DefaultTextStyle.merge(
+  style: const TextStyle(color: Colors.white, decoration: TextDecoration.none, decorationStyle: TextDecorationStyle.solid),
+  child: Frame(tr('الترتيب', 'Ranking'), SelectionContainer.disabled(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  InfoCard(tr('ترتيب اللاعبين بحسب درجة التحليل التي أنتجها التطبيق لكل رياضة، من الأعلى إلى الأقل.', 'Players ranked by the analysis score the app produced for them, per sport, highest first.')),
+  const SizedBox(height: 12),
+  if (sports.isNotEmpty) _SportChips(sports: sports, selectedId: sportId ?? '', onSelect: (v) { final s = sports.where((x) => '${x['id']}' == v).toList(); setState(() => sportId = v); load(v, s.isEmpty ? v : '${s.first['slug']}'); }),
+  const SizedBox(height: 12),
+  if (loading) const Busy()
+  else ...[
+   if (seeded) InfoCard(tr('بيانات تجريبية: هؤلاء لاعبون نموذجيون لعرض الترتيب فقط، وليسوا حسابات حقيقية. الترتيب الحقيقي يظهر عندما تحتوي قاعدة البيانات على درجات التحليل.', 'Demo data: these are sample players that only show the order, not real accounts. The real ranking appears once the database holds analysis scores.')),
+   if (!seeded && rows.isEmpty) InfoCard(tr('لا توجد تحليلات بعد. حلّل فيديو لأي رياضة وسيظهر ترتيبك هنا، مرتّبًا بدرجة التحليل من الأعلى إلى الأقل.', 'No analyses yet. Analyse a video in any sport and your ranking appears here, ordered by the analysis score, highest first.')),
+   const SizedBox(height: 10),
+   ...rows.map((r) => _RankRow(row: r)),
+  ],
+ ]))));
 }
-String _fmtDate(Object? v)=>fmtWhen(v);
-class TournamentDetail extends StatefulWidget{
- final Map<String,dynamic> tournament;final bool joined;final Future<void> Function() onChanged;
- const TournamentDetail({super.key,required this.tournament,required this.joined,required this.onChanged});
- @override State<TournamentDetail> createState()=>_TournamentDetailState();
+class _RankRow extends StatelessWidget {
+ final Map<String, dynamic> row; const _RankRow({required this.row});
+ @override Widget build(BuildContext c) {
+  final rank = (row['rank'] as num?)?.toInt() ?? 0;
+  final score = (row['score'] as num?)?.toDouble();
+  final mine = row['me'] == true;
+  final medal = rank == 1 ? green : rank == 2 ? const Color(0xFFC9D3E0) : rank == 3 ? const Color(0xFFC08A5A) : muted;
+  final name = pick(row['ar'], row['en']);
+  return Container(
+   margin: const EdgeInsets.only(bottom: 8),
+   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+   decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: mine ? green : Colors.transparent)),
+   child: Row(children: [
+    SizedBox(width: 34, child: Text('#$rank', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: medal))),
+    CircleAvatar(radius: 16, backgroundColor: const Color(0xFF0F1116), child: Text(_initials(name), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: mint))),
+    const SizedBox(width: 10),
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+     Row(children: [
+      Flexible(child: Text(name.isEmpty ? tr('لاعب', 'Player') : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: mine ? FontWeight.w900 : FontWeight.w600, fontSize: 14))),
+      if (row['demo'] == true) ...[const SizedBox(width: 6), Container(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1), decoration: BoxDecoration(color: const Color(0x33E9FF41), borderRadius: BorderRadius.circular(999)), child: const Text('demo', style: TextStyle(fontSize: 9, color: mint, fontWeight: FontWeight.w700)))],
+     ]),
+     Text(score == null ? '—' : levelLabel(demoLevelKey(score)), style: const TextStyle(color: muted, fontSize: 11)),
+    ])),
+    Directionality(textDirection: TextDirection.ltr, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+     Text(score == null ? '—' : score.toStringAsFixed(1), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: mine ? green : mint)),
+     const Padding(padding: EdgeInsets.only(bottom: 2, left: 2), child: Text('/10', style: TextStyle(color: muted, fontSize: 10))),
+    ])),
+   ]),
+  );
+ }
 }
-class _TournamentDetailState extends State<TournamentDetail>{
- late bool joined=widget.joined;bool busy=false;String? error;int count=0;
- @override void initState(){super.initState();loadCount();}
- Future<void> loadCount()async{try{final r=await db.from('tournament_entries').select('id').eq('tournament_id','${widget.tournament['id']}');if(mounted)setState(()=>count=(r as List).length);}catch(_){}}
- Future<void> toggle()async{
-  final uid=db.auth.currentUser?.id;if(uid==null)return;
-  setState((){busy=true;error=null;});
-  try{
-   if(joined){await db.from('tournament_entries').delete().eq('tournament_id','${widget.tournament['id']}').eq('player_id',uid);}
-   else{await db.from('tournament_entries').insert({'tournament_id':widget.tournament['id'],'player_id':uid});}
-   if(mounted)setState(()=>joined=!joined);
-   await loadCount();await widget.onChanged();
-  }catch(e){if(mounted)setState(()=>error=tr('تعذر تنفيذ الطلب','Could not complete the request')+': '+humanError(e));}
-  finally{if(mounted)setState(()=>busy=false);}
- }
- @override Widget build(BuildContext c){
-  final t=widget.tournament;final sport=(t['sports'] as Map?)??const {};
-  return Scaffold(appBar:AppBar(title:Text(pick(t['title_ar'],t['title_en']))),body:ListView(padding:const EdgeInsets.all(16),children:[
-   InfoCard('${pick(t['title_ar'],t['title_en'])}\n${pick(sport['name_ar'],sport['name_en'])} • ${_fmtDate(t['starts_at'])}\n${pick(t['venue'],t['venue_en'])}'),
-   const SizedBox(height:12),
-   InfoCard(pick(t['description_ar'],t['description_en'])),
-   const SizedBox(height:12),
-   InfoCard('${tr('رسوم الدخول','Entry fee')}: ${t['entry_fee_points']} ${tr('نقطة','pts')} • ${tr('المشاركون','Players')}: $count${t['max_entries']!=null?'/${t['max_entries']}':''} • ${tr('الحالة','Status')}: ${_tourStatus(t['status'])}'),
-   const SizedBox(height:16),
-   if(error!=null)InfoCard(error!),
-   FilledButton.icon(onPressed:busy?null:toggle,icon:Icon(joined?Icons.exit_to_app:Icons.how_to_reg),label:Text(busy?tr('جارٍ التنفيذ...','Working...'):(joined?tr('إلغاء المشاركة','Leave tournament'):tr('انضم إلى البطولة','Join tournament')))),
-  ]));
- }
+String _initials(String name) {
+ final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+ if (parts.isEmpty) return '?';
+ return parts.first.substring(0, 1);
 }
 
+
+class TournamentsScreen extends StatelessWidget{const TournamentsScreen({super.key});@override Widget build(BuildContext c)=>Frame(tr('البطولات','Tournaments'),Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+ const SizedBox(height:10),
+ const Icon(Icons.emoji_events_outlined,size:56,color:Color(0xFF4A5262)),
+ const SizedBox(height:14),
+ Text(tr('لا توجد بطولات','No tournaments'),textAlign:TextAlign.center,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
+ const SizedBox(height:8),
+ Text(tr('لا توجد بطولات معروضة الآن.','There are no tournaments listed right now.'),textAlign:TextAlign.center,style:const TextStyle(color:muted,fontSize:13)),
+]));
+}
 class ExchangeSection extends StatefulWidget{const ExchangeSection({super.key});@override State<ExchangeSection> createState()=>_ExchangeSectionState();}
 class _ExchangeSectionState extends State<ExchangeSection>{
  List<Map<String,dynamic>> sports=const [];String? sportId;List<Map<String,dynamic>> board=const [];List<Map<String,dynamic>> history=const [];bool loading=true;String? error;

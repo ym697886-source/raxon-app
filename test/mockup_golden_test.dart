@@ -82,7 +82,7 @@ Widget frame({required bool english, required String title, required Widget body
                 body: SafeArea(
                   bottom: false,
                   child: Column(children: [
-                    RaxonTopBar(onHome: () {}, onSettings: () {}),
+                    RaxonTopBar(onHome: () {}, onRanking: () {}, onSettings: () {}),
                     Expanded(child: Frame(title, body)),
                   ]),
                 ),

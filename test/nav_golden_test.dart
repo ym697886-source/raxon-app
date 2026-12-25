@@ -47,10 +47,10 @@ Widget body({
 }) =>
     DashboardBody(
       loading: false, name: 'yousef', overall: 7.2, points: 0, sportCount: 7,
-      openTournaments: 3, sports: _sports, trend: trend,
+      sports: _sports, trend: trend,
       rank: rank, rankScore: rankScore,
       selectedSportId: selId, onSelectSport: (_) {},
-      onTournaments: () {},
+      onRanking: () {},
     );
 
 void main() {
@@ -80,7 +80,7 @@ void main() {
             body: SafeArea(
               bottom: false,
               child: Column(children: [
-                RaxonTopBar(onHome: () {}, onSettings: () {}),
+                RaxonTopBar(onHome: () {}, onRanking: () {}, onSettings: () {}),
                 Expanded(child: body(selId: selId, trend: trend, rank: rank, rankScore: rankScore)),
               ]),
             ),
